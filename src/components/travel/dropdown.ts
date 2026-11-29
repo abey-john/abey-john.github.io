@@ -1,6 +1,13 @@
 import { getTripTheme } from '../../utils/travelColors';
 import type { TripData } from './types';
 
+export function isTripsDropdownOpen(): boolean {
+  const dropdownContainer = document.getElementById('trips-dropdown-container');
+  return Boolean(
+    dropdownContainer && dropdownContainer.classList.contains('open')
+  );
+}
+
 export function closeTripsDropdown(): void {
   const dropdownContainer = document.getElementById('trips-dropdown-container');
   const dropdownTrigger = document.getElementById('trips-dropdown-trigger');
@@ -30,8 +37,12 @@ export function updateTripsDropdownUI(
   trip: TripData | undefined,
   totalTripsCount: number
 ): void {
+  const pillGroup = document.getElementById('trips-pill-group');
   const trigger = document.getElementById(
     'trips-dropdown-trigger'
+  ) as HTMLButtonElement | null;
+  const pillClearBtn = document.getElementById(
+    'trips-pill-clear'
   ) as HTMLButtonElement | null;
   const triggerLabel = document.getElementById('trips-trigger-label');
   const triggerCount = document.getElementById('trips-trigger-count');
@@ -52,8 +63,16 @@ export function updateTripsDropdownUI(
   if (clearBtn) {
     clearBtn.style.display = activeTripId ? 'inline-block' : 'none';
   }
+  if (pillClearBtn) {
+    pillClearBtn.style.display = activeTripId && trip ? 'inline-flex' : 'none';
+  }
 
   if (!activeTripId || !trip) {
+    if (pillGroup) {
+      pillGroup.classList.remove('has-active-trip');
+      pillGroup.style.removeProperty('--active-trip-color');
+      pillGroup.style.removeProperty('--active-trip-glow');
+    }
     if (trigger) {
       trigger.classList.remove('active');
       trigger.setAttribute('aria-pressed', 'false');
@@ -70,6 +89,11 @@ export function updateTripsDropdownUI(
 
   const theme = getTripTheme(trip.color);
 
+  if (pillGroup) {
+    pillGroup.classList.add('has-active-trip');
+    pillGroup.style.setProperty('--active-trip-color', theme.line);
+    pillGroup.style.setProperty('--active-trip-glow', theme.glow);
+  }
   if (trigger) {
     trigger.classList.add('active');
     trigger.setAttribute('aria-pressed', 'true');
@@ -102,6 +126,7 @@ export function setupTripsDropdown(callbacks: {
   const dropdownContainer = document.getElementById('trips-dropdown-container');
   const dropdownTrigger = document.getElementById('trips-dropdown-trigger');
   const dropdownClear = document.getElementById('trips-dropdown-clear');
+  const pillClear = document.getElementById('trips-pill-clear');
   const dropdownTripItems = document.querySelectorAll<HTMLButtonElement>(
     '.trips-dropdown-item'
   );
@@ -149,6 +174,10 @@ export function setupTripsDropdown(callbacks: {
     dropdownClear.addEventListener('click', onClearClick);
   }
 
+  if (pillClear) {
+    pillClear.addEventListener('click', onClearClick);
+  }
+
   const itemCleanups: Array<() => void> = [];
   dropdownTripItems.forEach((item) => {
     const handler = onItemClick(item);
@@ -165,6 +194,9 @@ export function setupTripsDropdown(callbacks: {
     }
     if (dropdownClear) {
       dropdownClear.removeEventListener('click', onClearClick);
+    }
+    if (pillClear) {
+      pillClear.removeEventListener('click', onClearClick);
     }
     itemCleanups.forEach((c) => c());
     document.removeEventListener('click', onDocClick);

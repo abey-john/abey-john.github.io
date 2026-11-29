@@ -124,11 +124,22 @@ export function activateStopMarker(
   }
 }
 
+let cancelPendingStopFlight: (() => void) | null = null;
+
+export function cancelStopNavigation(): void {
+  if (cancelPendingStopFlight) {
+    cancelPendingStopFlight();
+    cancelPendingStopFlight = null;
+  }
+}
+
 export function navigateToCurrentStop(
   map: maplibregl.Map,
   stop: TripStop,
   markerRecords: MarkerRecord[]
 ): void {
+  cancelStopNavigation();
+
   // Dismiss any existing open popup so it doesn't linger or fly across the screen
   markerRecords.forEach(({ popup }) => {
     if (popup.isOpen()) popup.remove();
@@ -143,13 +154,29 @@ export function navigateToCurrentStop(
   });
 
   let done = false;
+  let timeoutId: number | null = null;
+
   const onFlightDone = () => {
     if (done) return;
-    done = true;
+    cleanup();
     activateStopMarker(stop, markerRecords);
   };
+
+  const cleanup = () => {
+    done = true;
+    map.off('moveend', onFlightDone);
+    if (timeoutId !== null) {
+      window.clearTimeout(timeoutId);
+      timeoutId = null;
+    }
+    if (cancelPendingStopFlight === cleanup) {
+      cancelPendingStopFlight = null;
+    }
+  };
+
+  cancelPendingStopFlight = cleanup;
   map.once('moveend', onFlightDone);
-  setTimeout(onFlightDone, 1800);
+  timeoutId = window.setTimeout(onFlightDone, 1800);
 }
 
 export function fitCurrentTripBounds(
@@ -157,6 +184,7 @@ export function fitCurrentTripBounds(
   coordsToFit: [number, number][] | null,
   markerRecords: MarkerRecord[]
 ): void {
+  cancelStopNavigation();
   if (!coordsToFit || !coordsToFit.length) return;
 
   // Close any open popup cards for a clean unobstructed overview

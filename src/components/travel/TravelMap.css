@@ -166,6 +166,16 @@ html[data-theme='dark'] .filter-pill {
   display: inline-block;
 }
 
+.trips-pill-group {
+  display: inline-flex;
+  align-items: stretch;
+  border-radius: 9999px;
+}
+
+.trips-pill-group.has-active-trip {
+  box-shadow: 0 2px 12px var(--active-trip-glow, rgba(217, 119, 6, 0.35));
+}
+
 .trips-dropdown-trigger {
   /* Uses standard neutral .filter-pill styling at rest */
 }
@@ -208,6 +218,52 @@ html[data-theme='light'] .trips-dropdown-trigger:hover {
   color: #ffffff;
   border-color: var(--active-trip-color, #d97706);
   box-shadow: 0 2px 12px var(--active-trip-glow, rgba(217, 119, 6, 0.35));
+}
+
+.trips-pill-group.has-active-trip .trips-dropdown-trigger.active {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+  border-right: none;
+  padding-right: 10px;
+  box-shadow: none;
+}
+
+.trips-pill-group.has-active-trip .trips-dropdown-trigger.active:hover {
+  transform: none;
+  box-shadow: none;
+  filter: brightness(1.06);
+}
+
+.trips-pill-group.has-active-trip .trips-dropdown-trigger.active:active {
+  transform: none;
+}
+
+.trips-pill-clear {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 0 11px 0 9px;
+  border-radius: 0 9999px 9999px 0;
+  border: 1px solid var(--active-trip-color, #d97706);
+  border-left: 1px solid rgba(255, 255, 255, 0.28);
+  background-color: var(--active-trip-color, #d97706);
+  color: #ffffff;
+  cursor: pointer;
+  user-select: none;
+  transition:
+    filter 0.16s ease,
+    background-color 0.16s ease;
+}
+
+.trips-pill-clear:hover {
+  filter: brightness(0.9);
+}
+
+.trips-pill-clear:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+  position: relative;
+  z-index: 1;
 }
 
 .trips-dropdown-trigger.active .trip-icon {
@@ -1024,12 +1080,21 @@ html[data-theme='light'] .itinerary-stepper {
   text-overflow: ellipsis;
 }
 
+.stepper-divider {
+  width: 1px;
+  height: 16px;
+  background: var(--color-border);
+  margin: 0 2px;
+  flex-shrink: 0;
+}
+
 .stepper-fit {
-  border-left: 1px solid var(--color-border);
-  border-radius: 0 9999px 9999px 0;
-  margin-left: 2px;
-  padding-left: 2px;
   width: 28px;
+}
+
+.stepper-close:hover:not(:disabled) {
+  color: #ef4444;
+  background: rgba(239, 68, 68, 0.12);
 }
 
 @media (max-width: 640px) {
@@ -1039,9 +1104,19 @@ html[data-theme='light'] .itinerary-stepper {
     max-width: calc(100% - 76px);
   }
 
+  .stepper-btn {
+    width: 26px;
+    height: 26px;
+  }
+
+  .stepper-content {
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
   .stepper-info {
-    width: 95px;
-    min-width: 95px;
+    width: 84px;
+    min-width: 0;
   }
 
   .itinerary-stepper.has-summary {
@@ -1051,8 +1126,8 @@ html[data-theme='light'] .itinerary-stepper {
 
   .itinerary-stepper.has-summary .stepper-info {
     width: auto;
-    min-width: 95px;
-    max-width: 190px;
+    min-width: 0;
+    max-width: 150px;
   }
 
   .stepper-summary {

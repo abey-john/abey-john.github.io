@@ -37,13 +37,19 @@ import {
   animateRouteSegment
 } from './route-overlay';
 import { createMarkers } from './markers';
-import { setupTripsDropdown, updateTripsDropdownUI } from './dropdown';
+import {
+  closeTripsDropdown,
+  isTripsDropdownOpen,
+  setupTripsDropdown,
+  updateTripsDropdownUI
+} from './dropdown';
 import { initImageModal, openImageModal } from './image-modal';
 import { setupPlacesDirectory, updateDirectoryList } from './directory';
 import {
   updateStepperUI,
   activateStopMarker,
   navigateToCurrentStop,
+  cancelStopNavigation,
   fitCurrentTripBounds,
   setupKeyboardNav
 } from './stepper';
@@ -109,7 +115,7 @@ let activeRouteStyle: RouteStyleState = {
   glow: 'rgba(245, 158, 11, 0.45)',
   mode: 'drive'
 };
-let routeAnimationId: number | null = null;
+let cancelRouteAnimation: (() => void) | null = null;
 let currentStopIndex = -1;
 let currentTripStops: TripStop[] = [];
 let currentTripStopIndices: number[] = [];
@@ -128,10 +134,11 @@ let lastVenueZoomVisible: boolean | null = null;
 let mapReadyTimeoutId: number | null = null;
 
 function cancelCurrentAnimation() {
-  if (routeAnimationId) {
-    cancelAnimationFrame(routeAnimationId);
-    routeAnimationId = null;
+  if (cancelRouteAnimation) {
+    cancelRouteAnimation();
+    cancelRouteAnimation = null;
   }
+  cancelStopNavigation();
   cancelRouteDrawCanvas(mapInstance);
 }
 
@@ -257,7 +264,7 @@ export function setActiveTrip(tripId: string | null, fitBounds = false): void {
   );
   fullTripCoordinates = currentTrip.geometry.coordinates;
 
-  routeAnimationId = startRouteDrawAnimation(
+  cancelRouteAnimation = startRouteDrawAnimation(
     mapInstance,
     currentTrip.geometry.coordinates,
     currentTrip.distanceMiles || 500,
@@ -269,7 +276,7 @@ export function setActiveTrip(tripId: string | null, fitBounds = false): void {
         activeTripCoordinates = coords;
       },
       onComplete: () => {
-        routeAnimationId = null;
+        cancelRouteAnimation = null;
       }
     }
   );
@@ -378,6 +385,7 @@ export function recenterMap(): void {
 
   const currentRecenter = ++activeRecenterId;
   ++activeFlightId;
+  cancelStopNavigation();
   globeRotation?.stop();
   globeDrag?.stop();
 
@@ -414,6 +422,7 @@ export function flyToPlace(
 ): void {
   if (!mapInstance) return;
   ++activeRecenterId;
+  cancelStopNavigation();
   globeRotation?.stop();
   globeDrag?.stop();
   const currentFlight = ++activeFlightId;
@@ -587,10 +596,11 @@ export function initTravelMap(): void {
   globeDrag = createGlobeDrag(map, mapEl, {
     onDragStart: () => {
       ++activeRecenterId;
+      cancelStopNavigation();
       globeRotation?.stop();
-      if (routeAnimationId) {
-        cancelAnimationFrame(routeAnimationId);
-        routeAnimationId = null;
+      if (cancelRouteAnimation) {
+        cancelRouteAnimation();
+        cancelRouteAnimation = null;
         if (
           currentStopIndex > 0 &&
           currentTripStopIndices[currentStopIndex] !== undefined &&
@@ -681,6 +691,7 @@ export function initTravelMap(): void {
     },
     onMarkerClick: (place) => {
       ++activeRecenterId;
+      cancelStopNavigation();
       globeRotation?.stop();
       globeDrag?.stop();
       if (activeTripId && currentTripStops.length > 0 && fullTripCoordinates) {
@@ -798,7 +809,7 @@ export function initTravelMap(): void {
           const currentTrip = rawTrips.find((t) => t.id === activeTripId);
           updateStepperUI(currentStopIndex, currentTripStops, currentTrip);
           cancelCurrentAnimation();
-          routeAnimationId = animateRouteSegment(
+          cancelRouteAnimation = animateRouteSegment(
             map,
             fromIdx,
             toIdx,
@@ -820,7 +831,7 @@ export function initTravelMap(): void {
                 activateStopMarker(stop, markerRecords);
               },
               onComplete: () => {
-                routeAnimationId = null;
+                cancelRouteAnimation = null;
               }
             }
           );
@@ -868,6 +879,17 @@ export function initTravelMap(): void {
     };
   }
 
+  const stepperClose = document.getElementById(
+    'stepper-close'
+  ) as HTMLButtonElement | null;
+  if (stepperClose) {
+    stepperClose.onclick = () => {
+      globeDrag?.stop();
+      closeTripsDropdown();
+      setActiveTrip(null, true);
+    };
+  }
+
   // Keyboard navigation for stepper
   cleanupKeyNavListener = setupKeyboardNav({
     isTripActive: () => Boolean(activeTripId && currentTripStops.length > 0),
@@ -882,12 +904,19 @@ export function initTravelMap(): void {
       }
     },
     onEscape: () => {
+      if (isTripsDropdownOpen()) {
+        closeTripsDropdown();
+        return;
+      }
       const openPopup = markerRecords.find((r) => r.popup.isOpen());
       if (openPopup) {
         openPopup.popup.remove();
         openPopup.element.focus();
       } else if (currentStopIndex !== -1 && stepperFit) {
         stepperFit.click();
+      } else if (activeTripId) {
+        globeDrag?.stop();
+        setActiveTrip(null, true);
       }
     }
   });
@@ -957,10 +986,11 @@ export function cleanupTravelMap(): void {
     cleanupThemeObserver = null;
   }
 
-  if (routeAnimationId) {
-    cancelAnimationFrame(routeAnimationId);
-    routeAnimationId = null;
+  if (cancelRouteAnimation) {
+    cancelRouteAnimation();
+    cancelRouteAnimation = null;
   }
+  cancelStopNavigation();
   destroyRouteOverlay(mapInstance);
   lastVenueZoomVisible = null;
 

@@ -176,56 +176,81 @@ const placesData = places.map((p) => {
           aria-orientation="vertical"
         ></div>
         <div class="trips-dropdown-container" id="trips-dropdown-container">
-          <button
-            type="button"
-            class="filter-pill trips-dropdown-trigger"
-            id="trips-dropdown-trigger"
-            aria-expanded="false"
-            aria-haspopup="true"
-            aria-controls="trips-dropdown-menu"
-            title="Browse trips & itineraries"
-          >
-            <span
-              class="pill-icon trip-icon"
-              id="trips-trigger-icon"
-              aria-hidden="true"
+          <div class="trips-pill-group" id="trips-pill-group">
+            <button
+              type="button"
+              class="filter-pill trips-dropdown-trigger"
+              id="trips-dropdown-trigger"
+              aria-expanded="false"
+              aria-haspopup="true"
+              aria-controls="trips-dropdown-menu"
+              title="Browse trips & itineraries"
+            >
+              <span
+                class="pill-icon trip-icon"
+                id="trips-trigger-icon"
+                aria-hidden="true"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  width="15"
+                  height="15"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.6"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <circle cx="6" cy="19" r="3"></circle>
+                  <path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"></path>
+                  <circle cx="18" cy="5" r="3"></circle>
+                </svg>
+              </span>
+              <span class="pill-label" id="trips-trigger-label">
+                Trips
+              </span>
+              <span class="pill-count" id="trips-trigger-count">
+                {tripsData.length}
+              </span>
+              <svg
+                class="dropdown-chevron"
+                viewBox="0 0 24 24"
+                width="12"
+                height="12"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <polyline points="6 9 12 15 18 9"></polyline>
+              </svg>
+            </button>
+            <button
+              type="button"
+              class="trips-pill-clear"
+              id="trips-pill-clear"
+              aria-label="Exit active trip"
+              title="Exit trip (Esc)"
+              style="display: none;"
             >
               <svg
                 viewBox="0 0 24 24"
-                width="15"
-                height="15"
+                width="12"
+                height="12"
                 fill="none"
                 stroke="currentColor"
                 stroke-width="2.6"
                 stroke-linecap="round"
                 stroke-linejoin="round"
+                aria-hidden="true"
               >
-                <circle cx="6" cy="19" r="3"></circle>
-                <path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"></path>
-                <circle cx="18" cy="5" r="3"></circle>
+                <line x1="18" y1="6" x2="6" y2="18"></line>
+                <line x1="6" y1="6" x2="18" y2="18"></line>
               </svg>
-            </span>
-            <span class="pill-label" id="trips-trigger-label">
-              Trips
-            </span>
-            <span class="pill-count" id="trips-trigger-count">
-              {tripsData.length}
-            </span>
-            <svg
-              class="dropdown-chevron"
-              viewBox="0 0 24 24"
-              width="12"
-              height="12"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2.5"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <polyline points="6 9 12 15 18 9"></polyline>
-            </svg>
-          </button>
+            </button>
+          </div>
 
           <div
             class="trips-dropdown-menu"
@@ -423,12 +448,14 @@ const placesData = places.map((p) => {
           </svg>
         </button>
 
+        <span class="stepper-divider" aria-hidden="true"></span>
+
         <button
           type="button"
           class="stepper-btn stepper-fit"
           id="stepper-fit"
-          aria-label="View entire route (Escape)"
-          title="Trip Overview (Esc)"
+          aria-label="Fit entire route"
+          title="Fit entire route"
         >
           <svg
             viewBox="0 0 24 24"
@@ -444,6 +471,29 @@ const placesData = places.map((p) => {
             <polyline points="9 21 3 21 3 15"></polyline>
             <line x1="21" y1="3" x2="14" y2="10"></line>
             <line x1="3" y1="21" x2="10" y2="14"></line>
+          </svg>
+        </button>
+
+        <button
+          type="button"
+          class="stepper-btn stepper-close"
+          id="stepper-close"
+          aria-label="Exit trip (Escape)"
+          title="Exit trip (Esc)"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            width="13"
+            height="13"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.4"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
           </svg>
         </button>
       </div>

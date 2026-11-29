@@ -614,7 +614,7 @@ export function startRouteDrawAnimation(
     onUpdateCoords: (coords: [number, number][]) => void;
     onComplete: () => void;
   }
-): number | null {
+): (() => void) | null {
   const len = coords.length;
   if (!coords || len < 2) {
     callbacks.onUpdateCoords(coords);
@@ -631,9 +631,18 @@ export function startRouteDrawAnimation(
   const duration = Math.min(2600, Math.max(1800, 1600 + distanceMiles * 0.6));
   const startTime = performance.now();
   let animationId: number | null = null;
+  let cancelled = false;
+
+  const cancel = () => {
+    cancelled = true;
+    if (animationId !== null) {
+      cancelAnimationFrame(animationId);
+      animationId = null;
+    }
+  };
 
   function step(now: number) {
-    if (callbacks.getCurrentStopIndex() !== -1) {
+    if (cancelled || callbacks.getCurrentStopIndex() !== -1) {
       return;
     }
 
@@ -643,6 +652,7 @@ export function startRouteDrawAnimation(
     const targetDist = totalDist * ease;
 
     if (progress >= 1) {
+      animationId = null;
       if (callbacks.getCurrentStopIndex() === -1) {
         callbacks.onUpdateCoords(coords);
         handoffToWebGL(map, coords, len, style);
@@ -699,7 +709,7 @@ export function startRouteDrawAnimation(
   };
   renderActiveDrawFrame(map);
   animationId = requestAnimationFrame(step);
-  return animationId;
+  return cancel;
 }
 
 export function animateRouteSegment(
@@ -717,7 +727,7 @@ export function animateRouteSegment(
     activateStopMarker: (stop: TripData['stops'][0]) => void;
     onComplete: () => void;
   }
-): number | null {
+): (() => void) | null {
   const startVertex =
     fromStopIdx >= 0 && fromStopIdx < currentTripStopIndices.length
       ? currentTripStopIndices[fromStopIdx]
@@ -782,8 +792,21 @@ export function animateRouteSegment(
 
   let lastTime = performance.now();
   let animationId: number | null = null;
+  let cancelled = false;
+
+  const cancel = () => {
+    cancelled = true;
+    if (animationId !== null) {
+      cancelAnimationFrame(animationId);
+      animationId = null;
+    }
+  };
 
   function step(now: number) {
+    if (cancelled) {
+      return;
+    }
+
     const elapsed = now - startTime;
     const progress = Math.min(1, elapsed / duration);
     const ease = 0.5 - 0.5 * Math.cos(Math.PI * progress);
@@ -791,6 +814,7 @@ export function animateRouteSegment(
     const currentZoom = startZoom + (targetZoom - startZoom) * ease;
 
     if (progress >= 1) {
+      animationId = null;
       const finalCoords = fullTripCoordinates.slice(0, endVertex + 1);
       callbacks.onUpdateCoords(finalCoords);
       handoffToWebGL(map, fullTripCoordinates, endVertex + 1, style);
@@ -866,5 +890,5 @@ export function animateRouteSegment(
   }
 
   animationId = requestAnimationFrame(step);
-  return animationId;
+  return cancel;
 }
