@@ -1,0 +1,169 @@
+---
+import type { SiteConfig } from '../../config';
+import type { DeskLaunchSummary, DeskTripSummary } from './types';
+
+interface Props {
+  siteConfig: SiteConfig;
+  launches: DeskLaunchSummary[];
+  cityCount: number;
+  parkCount: number;
+  featuredTrip: DeskTripSummary | null;
+}
+
+const { siteConfig, launches, cityCount, parkCount, featuredTrip } =
+  Astro.props;
+
+const timezone = siteConfig.timezone || 'America/Los_Angeles';
+const location = siteConfig.location || 'Seattle, WA';
+
+const now = new Date();
+const parts = new Intl.DateTimeFormat('en-US', {
+  timeZone: timezone,
+  hour: 'numeric',
+  minute: '2-digit',
+  second: '2-digit',
+  hour12: true
+}).formatToParts(now);
+
+let initialHour = '12';
+let initialMinute = '00';
+let initialSecond = '00';
+let initialPeriod = 'PM';
+
+for (const part of parts) {
+  if (part.type === 'hour') initialHour = part.value;
+  else if (part.type === 'minute') initialMinute = part.value;
+  else if (part.type === 'second') initialSecond = part.value;
+  else if (part.type === 'dayPeriod') initialPeriod = part.value;
+}
+
+const initialDateLabel = new Intl.DateTimeFormat('en-US', {
+  timeZone: timezone,
+  weekday: 'short',
+  month: 'short',
+  day: 'numeric'
+}).format(now);
+
+const visibleLaunches = launches.slice(0, 3);
+---
+
+<section
+  class="desk-screen-ui desk-screen-left"
+  aria-label="Seattle time, development launches, and travel highlights"
+>
+  <div
+    class="left-affine-row left-clock-band"
+    data-affine-row="0"
+    data-desk-clock
+    data-timezone={timezone}
+  >
+    <div class="clock-meta-row">
+      <span class="clock-location">
+        <svg
+          width="11"
+          height="11"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"></path>
+          <circle cx="12" cy="10" r="3"></circle>
+        </svg>
+        <span>{location}</span>
+      </span>
+      <span class="clock-date" data-desk-clock-date>
+        {initialDateLabel}
+      </span>
+    </div>
+
+    <div class="clock-lcd-row">
+      <div class="desk-lcd-screen" aria-live="off">
+        <span class="desk-lcd-hour">{initialHour}</span>
+        <span class="desk-lcd-colon">:</span>
+        <span class="desk-lcd-minute">{initialMinute}</span>
+        <span class="desk-lcd-sub-colon">:</span>
+        <span class="desk-lcd-second">{initialSecond}</span>
+        <span class="desk-lcd-period">{initialPeriod}</span>
+      </div>
+      <span class="clock-tod-pill" data-desk-tod-badge>
+        Day
+      </span>
+    </div>
+  </div>
+
+  <div class="left-affine-row left-section-hdr" data-affine-row="1">
+    <div class="widget-header">
+      <h2 id="desk-dev-heading" class="widget-title">
+        Development
+      </h2>
+      <a href="/development/" class="widget-link">
+        All &rarr;
+      </a>
+    </div>
+  </div>
+
+  {visibleLaunches.map((item, idx) => (
+    <div
+      class="left-affine-row left-launch-row"
+      data-affine-row={String(2 + idx)}
+    >
+      <a
+        href={item.url}
+        target="_blank"
+        rel="noopener noreferrer"
+        class="dev-launch-link"
+      >
+        <div class="dev-launch-top">
+          <span class="dev-launch-name">{item.title}</span>
+          <span class="dev-launch-ext" aria-hidden="true">
+            &nearr;
+          </span>
+        </div>
+      </a>
+    </div>
+  ))}
+
+  <div class="left-affine-row left-section-hdr" data-affine-row="5">
+    <div class="widget-header">
+      <h2 id="desk-travel-heading" class="widget-title">
+        Travel
+      </h2>
+      <a href="/travel/" class="widget-link">
+        Map &rarr;
+      </a>
+    </div>
+  </div>
+
+  <div class="left-affine-row left-stats-row" data-affine-row="6">
+    <div class="travel-stats-grid">
+      <a href="/travel/" class="travel-stat-tile">
+        <span class="stat-num">{cityCount}</span>
+        <span class="stat-label">Cities</span>
+      </a>
+      <a href="/travel/" class="travel-stat-tile">
+        <span class="stat-num">{parkCount}</span>
+        <span class="stat-label">Nat'l Parks</span>
+      </a>
+    </div>
+  </div>
+
+  {featuredTrip && (
+    <div class="left-affine-row left-trip-row" data-affine-row="7">
+      <a href="/travel/" class="featured-trip-card">
+        <div class="trip-eyebrow">Latest Route</div>
+        <div class="trip-name">{featuredTrip.name}</div>
+        <div class="trip-stats-line">
+          <span>{featuredTrip.stopsCount} stops</span>
+          {featuredTrip.distanceMiles > 0 && (
+            <span>&bull; {Math.round(featuredTrip.distanceMiles)} mi</span>
+          )}
+          {featuredTrip.date && <span>&bull; {featuredTrip.date}</span>}
+        </div>
+      </a>
+    </div>
+  )}
+</section>

@@ -1,0 +1,223 @@
+---
+import ScreenCenter from './ScreenCenter.astro';
+import ScreenLeft from './ScreenLeft.astro';
+import ScreenLaptop from './ScreenLaptop.astro';
+import type { SiteConfig } from '../../config';
+import type { OnwardLink } from '../AboutClassic.astro';
+import type {
+  DeskAlbumItem,
+  DeskLaunchSummary,
+  DeskTripSummary,
+  TimeOfDay
+} from './types';
+import './DeskHero.css';
+
+type MarkdownContentComponent = Awaited<
+  ReturnType<typeof import('astro:content').render>
+>['Content'];
+
+interface Props {
+  siteConfig: SiteConfig;
+  avatarSrc?: string;
+  Content: MarkdownContentComponent | null;
+  onwardLinks: OnwardLink[];
+  launches: DeskLaunchSummary[];
+  cityCount: number;
+  parkCount: number;
+  featuredTrip: DeskTripSummary | null;
+  albums: DeskAlbumItem[];
+}
+
+const {
+  siteConfig,
+  avatarSrc,
+  Content,
+  onwardLinks,
+  launches,
+  cityCount,
+  parkCount,
+  featuredTrip,
+  albums
+} = Astro.props;
+
+const timeModes: Array<{ value: 'auto' | TimeOfDay; label: string }> = [
+  { value: 'auto', label: 'Auto' },
+  { value: 'morning', label: 'Morning' },
+  { value: 'day', label: 'Day' },
+  { value: 'sunset', label: 'Sunset' },
+  { value: 'night', label: 'Night' }
+];
+---
+
+<section
+  class="desk-stage-shell"
+  aria-label="Interactive workstation desk hero"
+>
+  <div
+    class="desk-stage-frame"
+    data-desk-stage
+    data-tod="day"
+    data-tod-mode="auto"
+    data-screens-ready="false"
+  >
+    <div class="desk-scene-canvas" data-desk-canvas>
+      <!-- Layer 1: Background cycles render + crossfade buffer -->
+      <div class="desk-bg-layer">
+        <img
+          class="desk-bg-img desk-bg-base"
+          data-desk-bg-primary
+          src="/assets/desk/1920/desk-day.webp"
+          srcset="/assets/desk/1920/desk-day.webp 1920w, /assets/desk/2560/desk-day.webp 2560w"
+          sizes="100vw"
+          width="1920"
+          height="1080"
+          alt="Seattle office desk with portrait monitor, central display, MacBook, felt divider, DevOps bot, and crocheted Psyduck overlooking the Space Needle"
+          decoding="async"
+          fetchpriority="high"
+        />
+        <img
+          class="desk-bg-img desk-bg-fade"
+          data-desk-bg-secondary
+          src="/assets/desk/1920/desk-day.webp"
+          sizes="100vw"
+          width="1920"
+          height="1080"
+          alt=""
+          aria-hidden="true"
+          decoding="async"
+        />
+      </div>
+
+      <!-- Layer 2: Live interactive HTML screens cropped cleanly inside each monitor bezel -->
+      <div class="desk-screens-layer" data-desk-screens>
+        <div class="desk-screen-slot" data-screen="left">
+          <ScreenLeft
+            siteConfig={siteConfig}
+            launches={launches}
+            cityCount={cityCount}
+            parkCount={parkCount}
+            featuredTrip={featuredTrip}
+          />
+        </div>
+
+        <div class="desk-screen-slot" data-screen="center">
+          <ScreenCenter
+            siteConfig={siteConfig}
+            avatarSrc={avatarSrc}
+            Content={Content}
+            onwardLinks={onwardLinks}
+          />
+        </div>
+
+        <div class="desk-screen-slot" data-screen="laptop">
+          <ScreenLaptop albums={albums} />
+        </div>
+      </div>
+
+      <!-- Layer 3: Blender bezel shadow & glass sheen overlay -->
+      <img
+        class="desk-glass-layer"
+        src="/assets/desk/1920/desk-glass-overlay.png"
+        srcset="/assets/desk/1920/desk-glass-overlay.png 1920w, /assets/desk/2560/desk-glass-overlay.png 2560w"
+        sizes="100vw"
+        width="1920"
+        height="1080"
+        alt=""
+        aria-hidden="true"
+        decoding="async"
+      />
+    </div>
+
+    <!-- Time-of-day lighting switcher -->
+    <div
+      class="desk-hud desk-tod-bar"
+      role="group"
+      aria-label="Desk lighting time of day"
+    >
+      {timeModes.map((m) => (
+        <button
+          type="button"
+          class:list={['tod-pill-btn', { 'is-active': m.value === 'auto' }]}
+          data-tod-option={m.value}
+          aria-pressed={m.value === 'auto' ? 'true' : 'false'}
+        >
+          {m.label}
+        </button>
+      ))}
+    </div>
+  </div>
+</section>
+
+<script is:inline>
+  (function syncInitialDeskTimeOfDay() {
+    var stage = document.querySelector('[data-desk-stage]');
+    if (!stage) return;
+    var mode = 'auto';
+    try {
+      var saved = sessionStorage.getItem('eebo:desk-tod');
+      if (
+        saved === 'auto' ||
+        saved === 'morning' ||
+        saved === 'day' ||
+        saved === 'sunset' ||
+        saved === 'night'
+      ) {
+        mode = saved;
+      }
+    } catch (e) {}
+
+    var resolved = mode;
+    if (mode === 'auto') {
+      try {
+        var now = new Date();
+        var parts = new Intl.DateTimeFormat('en-US', {
+          timeZone: 'America/Los_Angeles',
+          hour: 'numeric',
+          minute: '2-digit',
+          hour12: false
+        }).formatToParts(now);
+        var hour = 12;
+        var minute = 0;
+        for (var i = 0; i < parts.length; i++) {
+          if (parts[i].type === 'hour') hour = parseInt(parts[i].value, 10);
+          if (parts[i].type === 'minute') minute = parseInt(parts[i].value, 10);
+        }
+        if (hour === 24) hour = 0;
+        var mins = hour * 60 + minute;
+        if (mins >= 300 && mins < 600) resolved = 'morning';
+        else if (mins >= 600 && mins < 1020) resolved = 'day';
+        else if (mins >= 1020 && mins < 1230) resolved = 'sunset';
+        else resolved = 'night';
+      } catch (e) {
+        resolved = 'day';
+      }
+    }
+
+    stage.setAttribute('data-tod', resolved);
+    stage.setAttribute('data-tod-mode', mode);
+    var img = stage.querySelector('[data-desk-bg-primary]');
+    if (img && resolved !== 'day') {
+      img.setAttribute('src', '/assets/desk/1920/desk-' + resolved + '.webp');
+      img.setAttribute(
+        'srcset',
+        '/assets/desk/1920/desk-' +
+          resolved +
+          '.webp 1920w, /assets/desk/2560/desk-' +
+          resolved +
+          '.webp 2560w'
+      );
+    }
+    var badge = stage.querySelector('[data-desk-tod-badge]');
+    if (badge) {
+      badge.textContent = resolved.charAt(0).toUpperCase() + resolved.slice(1);
+    }
+  })();
+</script>
+
+<script>
+  import { cleanupDeskHero, initDeskHero } from './desk-controller';
+
+  initDeskHero();
+  document.addEventListener('astro:page-load', initDeskHero);
+  document.addEventListener('astro:before-swap', cleanupDeskHero);
+</script>

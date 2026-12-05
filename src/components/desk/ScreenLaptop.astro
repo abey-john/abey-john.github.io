@@ -1,0 +1,165 @@
+---
+import type { DeskAlbumItem } from './types';
+
+interface Props {
+  albums: DeskAlbumItem[];
+}
+
+const { albums } = Astro.props;
+const initialAlbum = albums[0];
+const safeAlbumsJson = JSON.stringify(albums).replace(/</g, '\\u003c');
+---
+
+<section
+  class="desk-screen-ui desk-screen-laptop"
+  data-desk-player
+  data-affine-plane="full"
+  aria-label="Music spotlight and vinyl wall player"
+>
+  <script type="application/json" data-desk-albums set:html={safeAlbumsJson} />
+  <header class="screen-chrome">
+    <div class="chrome-left">
+      <span class="chrome-badge" data-player-badge>
+        {initialAlbum ? initialAlbum.badge : 'Vinyl Wall'}
+      </span>
+      <span class="chrome-counter" data-player-counter>
+        {albums.length > 0 ? `1 / ${albums.length}` : '0 / 0'}
+      </span>
+    </div>
+    <a href="/music/" class="widget-link">
+      Music &rarr;
+    </a>
+  </header>
+
+  {initialAlbum ? (
+    <div class="laptop-player-main">
+      <div class="player-art-frame" data-player-art-frame>
+        <img
+          src={initialAlbum.cover}
+          alt={`${initialAlbum.title} by ${initialAlbum.artist}`}
+          width="124"
+          height="124"
+          loading="eager"
+          decoding="async"
+          class="player-cover-img"
+          data-player-cover
+        />
+      </div>
+
+      <div class="player-info-col">
+        <div class="player-meta-block">
+          <h2 class="player-album-title" data-player-title>
+            {initialAlbum.title}
+          </h2>
+          <p class="player-album-artist" data-player-artist>
+            {initialAlbum.artist}
+          </p>
+          <div class="player-submeta">
+            <span
+              class="player-rating-pill"
+              data-player-rating
+              hidden={initialAlbum.rating === undefined}
+            >
+              {initialAlbum.rating !== undefined &&
+              initialAlbum.ratingMax !== undefined
+                ? `${initialAlbum.rating} / ${initialAlbum.ratingMax}`
+                : ''}
+            </span>
+            <span class="player-status-text" data-player-status>
+              {initialAlbum.previewTrack
+                ? `Sample: ${initialAlbum.previewTrack}`
+                : '30s audio preview'}
+            </span>
+          </div>
+        </div>
+
+        <div class="player-controls-row">
+          <button
+            type="button"
+            class="player-ctrl-btn"
+            data-player-prev
+            aria-label="Previous album"
+            title="Previous album"
+          >
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="currentColor"
+              aria-hidden="true"
+            >
+              <path d="M6 6h2v12H6zm3.5 6 8.5 6V6z" />
+            </svg>
+          </button>
+
+          <button
+            type="button"
+            class="player-play-btn"
+            data-player-toggle
+            aria-label={`Play preview of ${initialAlbum.title}`}
+            aria-pressed="false"
+            title="Play 30-second preview"
+          >
+            <svg
+              class="icon-play"
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="currentColor"
+              aria-hidden="true"
+            >
+              <path d="M8 5v14l11-7z" />
+            </svg>
+            <svg
+              class="icon-pause"
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="currentColor"
+              aria-hidden="true"
+            >
+              <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z" />
+            </svg>
+            <svg
+              class="icon-spinner"
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.5"
+              aria-hidden="true"
+            >
+              <circle cx="12" cy="12" r="10" stroke-opacity="0.25" />
+              <path d="M12 2a10 10 0 0 1 10 10" stroke-linecap="round" />
+            </svg>
+          </button>
+
+          <button
+            type="button"
+            class="player-ctrl-btn"
+            data-player-next
+            aria-label="Next album"
+            title="Next album"
+          >
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="currentColor"
+              aria-hidden="true"
+            >
+              <path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </div>
+  ) : (
+    <div class="laptop-empty">No spotlight or vinyl albums available.</div>
+  )}
+
+  <div class="player-progress-track" aria-hidden="true">
+    <div class="player-progress-fill" data-player-progress-fill></div>
+  </div>
+</section>
