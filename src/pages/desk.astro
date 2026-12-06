@@ -7,6 +7,7 @@ import type { OnwardLink } from '../components/AboutClassic.astro';
 import { getSiteConfig } from '../config';
 import { getNotionImageMetadata } from '../utils/images';
 import { getNormalizedAlbumArtistKey } from '../utils/audio-preview-matching';
+import { sortTripsByDateDesc } from '../utils/trips';
 import type {
   DeskAlbumItem,
   DeskLaunchSummary,
@@ -69,7 +70,9 @@ const cityCount = allPlaces.filter((p) => p.data.type === 'city').length;
 const parkCount = allPlaces.filter((p) => p.data.type === 'park').length;
 
 const allTrips = await getCollection('trips');
-const tripsWithStops = allTrips.filter((t) => t.data.stops.length > 0);
+const tripsWithStops = sortTripsByDateDesc(
+  allTrips.filter((t) => t.data.stops.length > 0)
+);
 const latestTripEntry = tripsWithStops[0] ?? null;
 const featuredTrip: DeskTripSummary | null = latestTripEntry
   ? {
