@@ -2,6 +2,7 @@
 import { getCollection } from 'astro:content';
 import Layout from '../layouts/Layout.astro';
 import MediaImage from '../components/MediaImage.astro';
+import { getNotionImageMetadata } from '../utils/images';
 
 const allLaunches = await getCollection('launches');
 
@@ -13,9 +14,42 @@ const personalItems = allLaunches
   .filter((item) => item.data.category === 'personal')
   .sort((a, b) => a.data.order - b.data.order);
 
+function resolveLaunchLink(url: string): {
+  href: string;
+  isInternal: boolean;
+} {
+  if (url.startsWith('/')) {
+    return { href: url, isInternal: true };
+  }
+  if (/^https?:\/\/abey-john\.github\.io\/desk\/?$/i.test(url)) {
+    return { href: '/desk/', isInternal: true };
+  }
+  return { href: url, isInternal: false };
+}
+
 function formatDisplayUrl(url: string) {
+  if (url.startsWith('/')) {
+    return url.replace(/\/$/, '') || '/';
+  }
   return url.replace(/^https?:\/\//, '').replace(/\/$/, '');
 }
+
+const personalEntries = await Promise.all(
+  personalItems.map(async (item) => {
+    const { href, isInternal } = resolveLaunchLink(item.data.url);
+    const meta = item.data.image
+      ? await getNotionImageMetadata(item.data.image)
+      : null;
+    const isWidePreview =
+      (meta ? meta.width / meta.height > 1.25 : false) ||
+      Boolean(item.data.image?.includes('/assets/desk/')) ||
+      isInternal;
+    const isGithubIcon =
+      item.data.id === 'personal-website' ||
+      item.data.title.toLowerCase().includes('github');
+    return { item, href, isInternal, isWidePreview, isGithubIcon };
+  })
+);
 ---
 
 <Layout
@@ -139,61 +173,37 @@ function formatDisplayUrl(url: string) {
         </header>
 
         <ul class="items-list">
-          <li class="item-card item-card-featured item-card-featured-reverse item-card-desk">
-            <div class="featured-content">
-              <div class="item-header">
-                <h3 class="item-title">
-                  <a href="/desk/" class="item-link">
-                    <span>Interactive 3D Desk</span>
-                    <span class="internal-arrow" aria-hidden="true">
-                      &rarr;
-                    </span>
-                  </a>
-                </h3>
-              </div>
-              <p class="item-role">
-                A 2.5D Cycles-rendered recreation of my Seattle workstation with
-                live interactive monitors, music previews, and time-of-day
-                lighting.
-              </p>
-              <div class="item-url-wrapper">
-                <a href="/desk/" class="item-url">
-                  /desk
-                </a>
-              </div>
-            </div>
-            <a
-              href="/desk/"
-              class="featured-media featured-media-desk"
-              tabindex="-1"
-              aria-hidden="true"
-            >
-              <img
-                src="/assets/desk/1920/desk-day.webp"
-                alt="Interactive 3D Desk preview"
-                width="1920"
-                height="1080"
-                loading="lazy"
-                decoding="async"
-                class="featured-image"
-              />
-            </a>
-          </li>
-          {personalItems.map((item) =>
-            item.data.image ? (
-              <li class="item-card item-card-featured item-card-featured-reverse">
+          {personalEntries.map(
+            ({ item, href, isInternal, isWidePreview, isGithubIcon }) => (
+              <li
+                class:list={[
+                  'item-card',
+                  {
+                    'item-card-featured': Boolean(item.data.image),
+                    'item-card-featured-reverse': Boolean(item.data.image),
+                    'item-card-wide-preview': Boolean(
+                      item.data.image && isWidePreview
+                    )
+                  }
+                ]}
+              >
                 <div class="featured-content">
                   <div class="item-header">
                     <h3 class="item-title">
                       <a
-                        href={item.data.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
+                        href={href}
+                        target={isInternal ? undefined : '_blank'}
+                        rel={isInternal ? undefined : 'noopener noreferrer'}
                         class="item-link"
                       >
                         <span>{item.data.title}</span>
-                        <span class="external-icon" aria-hidden="true">
-                          &nearr;
+                        <span
+                          class={
+                            isInternal ? 'internal-arrow' : 'external-icon'
+                          }
+                          aria-hidden="true"
+                        >
+                          {isInternal ? '\u2192' : '\u2197'}
                         </span>
                       </a>
                     </h3>
@@ -201,28 +211,41 @@ function formatDisplayUrl(url: string) {
                   <p class="item-role">{item.data.role}</p>
                   <div class="item-url-wrapper">
                     <a
-                      href={item.data.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
+                      href={href}
+                      target={isInternal ? undefined : '_blank'}
+                      rel={isInternal ? undefined : 'noopener noreferrer'}
                       class="item-url"
                     >
-                      {formatDisplayUrl(item.data.url)}
+                      {formatDisplayUrl(href)}
                     </a>
                   </div>
                 </div>
-                <a
-                  href={item.data.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="featured-media featured-media-icon"
-                  tabindex="-1"
-                  aria-hidden="true"
-                >
-                  {(() => {
-                    const isGithubIcon =
-                      item.data.id === 'personal-website' ||
-                      item.data.title.toLowerCase().includes('github');
-                    return (
+                {item.data.image && (
+                  <a
+                    href={href}
+                    target={isInternal ? undefined : '_blank'}
+                    rel={isInternal ? undefined : 'noopener noreferrer'}
+                    class:list={[
+                      'featured-media',
+                      isWidePreview
+                        ? 'featured-media-wide'
+                        : 'featured-media-icon'
+                    ]}
+                    tabindex="-1"
+                    aria-hidden="true"
+                  >
+                    {isWidePreview ? (
+                      <MediaImage
+                        src={item.data.image}
+                        alt={item.data.title}
+                        width={880}
+                        aspectRatio="16 / 9"
+                        quality={95}
+                        class="featured-media-inner"
+                        imageClass="featured-image"
+                        loading="lazy"
+                      />
+                    ) : (
                       <MediaImage
                         src={item.data.image}
                         alt={item.data.title}
@@ -233,38 +256,9 @@ function formatDisplayUrl(url: string) {
                         imageClass={`featured-image ${isGithubIcon ? 'github-logo' : ''}`}
                         loading="lazy"
                       />
-                    );
-                  })()}
-                </a>
-              </li>
-            ) : (
-              <li class="item-card">
-                <div class="item-header">
-                  <h3 class="item-title">
-                    <a
-                      href={item.data.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      class="item-link"
-                    >
-                      <span>{item.data.title}</span>
-                      <span class="external-icon" aria-hidden="true">
-                        &nearr;
-                      </span>
-                    </a>
-                  </h3>
-                </div>
-                <p class="item-role">{item.data.role}</p>
-                <div class="item-url-wrapper">
-                  <a
-                    href={item.data.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="item-url"
-                  >
-                    {formatDisplayUrl(item.data.url)}
+                    )}
                   </a>
-                </div>
+                )}
               </li>
             )
           )}
@@ -493,11 +487,11 @@ function formatDisplayUrl(url: string) {
     grid-template-columns: 1fr 140px;
   }
 
-  .item-card-desk {
+  .item-card-wide-preview {
     grid-template-columns: 1fr 220px;
   }
 
-  .featured-media-desk {
+  .featured-media-wide {
     aspect-ratio: 16 / 9;
   }
 
@@ -534,11 +528,11 @@ function formatDisplayUrl(url: string) {
       order: -1;
     }
 
-    .item-card-desk {
+    .item-card-wide-preview {
       grid-template-columns: 1fr;
     }
 
-    .item-card-desk .featured-media-desk {
+    .item-card-wide-preview .featured-media-wide {
       order: -1;
     }
 
