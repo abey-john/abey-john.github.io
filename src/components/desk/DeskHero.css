@@ -20,21 +20,27 @@
 }
 
 @media (min-width: 768px) {
-  .site-wrapper:has(.desk-showcase-page) .site-header {
+  .site-wrapper:has(.desk-showcase-page) {
+    background-color: #0e1116;
+  }
+
+  .site-wrapper:has(.desk-showcase-page) .site-header,
+  .site-wrapper:has(.desk-showcase-page) .site-footer {
     display: none;
   }
 
   .site-wrapper:has(.desk-showcase-page) .main-full-bleed {
     padding-bottom: 0;
   }
-
-  .site-wrapper:has(.desk-showcase-page) .site-footer {
-    padding: var(--space-sm) 0;
-  }
 }
 
 .desk-stage-shell {
   width: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   background-color: #0e1116;
 }
 
