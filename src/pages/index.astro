@@ -176,7 +176,7 @@ if (musicEntry?.data) {
 ---
 
 <Layout fullBleed={true} description="Personal website for Abey John">
-  <div class="desk-home-page">
+  <div class="desk-home-page" data-home-view="desk">
     <div class="desk-home-desktop">
       <DeskHero
         siteConfig={siteConfig}
@@ -192,6 +192,32 @@ if (musicEntry?.data) {
     </div>
 
     <div class="desk-home-mobile container">
+      <div class="simple-view-bar">
+        <button
+          type="button"
+          class="desk-view-return-btn"
+          data-home-view-set="desk"
+        >
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <rect width="20" height="14" x="2" y="3" rx="2" />
+            <line x1="8" x2="16" y1="21" y2="21" />
+            <line x1="12" x2="12" y1="17" y2="21" />
+          </svg>
+          <span>Desk view</span>
+        </button>
+      </div>
+
       <AboutClassic
         siteConfig={siteConfig}
         aboutData={aboutData}
@@ -201,6 +227,17 @@ if (musicEntry?.data) {
       </AboutClassic>
     </div>
   </div>
+
+  <script is:inline>
+    (function syncInitialHomeView() {
+      try {
+        if (sessionStorage.getItem('eebo:home-view') === 'simple') {
+          var page = document.querySelector('.desk-home-page');
+          if (page) page.setAttribute('data-home-view', 'simple');
+        }
+      } catch (e) {}
+    })();
+  </script>
 </Layout>
 
 <style>
@@ -213,13 +250,63 @@ if (musicEntry?.data) {
     padding-top: var(--space-xl);
   }
 
-  @media (min-width: 900px) {
-    .desk-home-desktop {
+  .simple-view-bar {
+    display: none;
+  }
+
+  .desk-view-return-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 32px;
+    padding: 0 12px;
+    border-radius: 9999px;
+    border: 1px solid var(--color-border);
+    background-color: var(--color-bg);
+    color: var(--color-text-muted);
+    font-family: var(--font-sans);
+    font-size: var(--font-size-sm);
+    font-weight: 500;
+    cursor: pointer;
+    transition:
+      color 0.15s ease,
+      background-color 0.15s ease,
+      border-color 0.15s ease;
+  }
+
+  .desk-view-return-btn:hover,
+  .desk-view-return-btn:focus-visible {
+    color: var(--color-text);
+    background-color: var(--color-border-subtle);
+    border-color: var(--color-text-muted);
+  }
+
+  .desk-view-return-btn:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  @media (min-width: 768px) {
+    .desk-home-page:not([data-home-view='simple']) .desk-home-desktop {
       display: block;
     }
 
-    .desk-home-mobile {
+    .desk-home-page:not([data-home-view='simple']) .desk-home-mobile {
       display: none;
+    }
+
+    .desk-home-page[data-home-view='simple'] .desk-home-desktop {
+      display: none;
+    }
+
+    .desk-home-page[data-home-view='simple'] .desk-home-mobile {
+      display: block;
+    }
+
+    .simple-view-bar {
+      display: flex;
+      justify-content: flex-end;
+      margin-bottom: var(--space-md);
     }
   }
 </style>

@@ -19,12 +19,19 @@
   --desk-hud-muted: #9ca3af;
 }
 
-@media (min-width: 900px) {
-  .site-wrapper:has(.desk-home-page) .main-full-bleed {
+@media (min-width: 768px) {
+  .site-wrapper:has(.desk-home-page:not([data-home-view='simple']))
+    .site-header {
+    display: none;
+  }
+
+  .site-wrapper:has(.desk-home-page:not([data-home-view='simple']))
+    .main-full-bleed {
     padding-bottom: 0;
   }
 
-  .site-wrapper:has(.desk-home-page) .site-footer {
+  .site-wrapper:has(.desk-home-page:not([data-home-view='simple']))
+    .site-footer {
     padding: var(--space-sm) 0;
   }
 }
@@ -37,9 +44,13 @@
 .desk-stage-frame {
   position: relative;
   width: 100%;
-  height: calc(100vh - 65px);
-  height: calc(100dvh - 65px);
+  max-width: calc(max(540px, 100vh) * 2.55);
+  max-width: calc(max(540px, 100dvh) * 2.55);
+  margin-inline: auto;
+  height: 100vh;
+  height: 100dvh;
   min-height: 540px;
+  max-height: calc(100vw / 0.72);
   overflow: hidden;
   background-color: #0e1116;
   user-select: none;
@@ -70,6 +81,11 @@
   top: 0;
   width: 100%;
   height: 100%;
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.desk-scene-canvas.is-resizing {
+  transition: none;
 }
 
 .desk-bg-layer {
@@ -230,8 +246,8 @@
 }
 
 .desk-screen-center .desk-avatar-frame {
-  width: clamp(38px, 7.6cqw, 96px);
-  height: clamp(38px, 7.6cqw, 96px);
+  width: clamp(30px, 7.6cqw, 96px);
+  height: clamp(30px, 7.6cqw, 96px);
   border-radius: 50%;
   overflow: hidden;
   border: 1.5px solid var(--desk-screen-border);
@@ -266,7 +282,7 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 0.9cqw;
-  font-size: clamp(9.5px, 1.75cqw, 24px);
+  font-size: clamp(7.5px, 1.75cqw, 24px);
   font-weight: 500;
   color: var(--desk-screen-text-muted);
 }
@@ -280,7 +296,7 @@
   min-height: 0;
   overflow-y: auto;
   padding-right: 0.2cqw;
-  font-size: clamp(8.8px, 1.84cqw, 30px);
+  font-size: clamp(7.8px, 1.84cqw, 30px);
   line-height: 1.44;
   font-weight: 400;
   color: var(--desk-screen-text);
@@ -348,19 +364,19 @@
 }
 
 .dock-icon svg {
-  width: clamp(12px, 2.05cqw, 26px);
-  height: clamp(12px, 2.05cqw, 26px);
+  width: clamp(8.5px, 2.05cqw, 26px);
+  height: clamp(8.5px, 2.05cqw, 26px);
 }
 
 .dock-title {
-  font-size: clamp(10.5px, 1.9cqw, 26px);
+  font-size: clamp(8px, 1.9cqw, 26px);
   font-weight: 600;
   color: var(--desk-screen-text);
 }
 
 .dock-arrow {
   margin-left: auto;
-  font-size: clamp(9.5px, 1.6cqw, 20px);
+  font-size: clamp(7px, 1.6cqw, 20px);
   color: var(--desk-screen-text-muted);
   transition:
     transform 0.15s ease,
@@ -374,7 +390,7 @@
 
 .dock-desc {
   margin: 0;
-  font-size: clamp(8.8px, 1.48cqw, 20px);
+  font-size: clamp(6.5px, 1.48cqw, 20px);
   line-height: 1.32;
   color: var(--desk-screen-text-muted);
   display: -webkit-box;
@@ -986,7 +1002,7 @@
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
 }
 
-.tod-pill-btn {
+.desk-hud-btn {
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -1005,22 +1021,38 @@
     background-color 0.15s ease;
 }
 
-.tod-pill-btn:hover {
+.desk-hud-btn:hover {
   color: var(--desk-hud-text);
   background-color: rgba(255, 255, 255, 0.08);
 }
 
-.tod-pill-btn.is-active {
+.desk-hud-btn.is-active {
   color: var(--desk-hud-text);
   background-color: rgba(255, 255, 255, 0.16);
 }
 
-.desk-tod-bar {
+.desk-hud-btn:focus-visible {
+  outline: 2px solid var(--desk-screen-accent);
+  outline-offset: 2px;
+}
+
+.desk-view-bar {
   bottom: 14px;
   right: 16px;
 }
 
+.desk-pan-bar {
+  bottom: 14px;
+  left: 16px;
+  display: none;
+}
+
+.desk-stage-frame[data-pan-active='true'] .desk-pan-bar {
+  display: inline-flex;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .desk-scene-canvas,
   .desk-bg-fade,
   .desk-screens-layer {
     transition: none;

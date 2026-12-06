@@ -12,8 +12,19 @@ import type {
   TimeOfDay
 } from './types';
 
+type PanZone = 'left' | 'center' | 'right';
+
 const SCREENS_CONFIG = deskScreensData as DeskScreensConfig;
-const TOD_STORAGE_KEY = 'eebo:desk-tod';
+const HOME_VIEW_STORAGE_KEY = 'eebo:home-view';
+
+// Minimum scene scale keeps the center monitor legible on smaller/split viewports.
+const MIN_SCENE_SCALE = 0.66;
+// Source 1920x1080 coordinates framing left monitor, center monitor, and MacBook with breathing room.
+const PAD_LEFT_X = 240;
+const PAD_RIGHT_X = 1680;
+const CENTER_FOCUS_X = 965;
+const PAN_ACTIVATION_THRESHOLD = 24;
+
 const LEFT_ROW_SLICES: ReadonlyArray<[number, number]> = [
   [0.0, 0.175],
   [0.175, 0.24],
@@ -27,10 +38,18 @@ const LEFT_ROW_SLICES: ReadonlyArray<[number, number]> = [
 
 let activeCleanup: (() => void) | null = null;
 
+function clamp(val: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, val));
+}
+
 function isTimeOfDay(val: string | null | undefined): val is TimeOfDay {
   return (
     val === 'morning' || val === 'day' || val === 'sunset' || val === 'night'
   );
+}
+
+function isPanZone(val: string | null | undefined): val is PanZone {
+  return val === 'left' || val === 'center' || val === 'right';
 }
 
 function resolveAutoTimeOfDay(timezone = 'America/Los_Angeles'): TimeOfDay {
@@ -70,8 +89,55 @@ export function cleanupDeskHero(): void {
 export function initDeskHero(): void {
   cleanupDeskHero();
 
+  const homePage = document.querySelector<HTMLElement>('.desk-home-page');
+  const viewButtons = Array.from(
+    document.querySelectorAll<HTMLButtonElement>('[data-home-view-set]')
+  );
   const stage = document.querySelector<HTMLElement>('[data-desk-stage]');
-  if (!stage) return;
+
+  // Restore saved view preference immediately (handles Astro ClientRouter returns cleanly).
+  if (homePage) {
+    let initialView: 'desk' | 'simple' = 'desk';
+    try {
+      if (sessionStorage.getItem(HOME_VIEW_STORAGE_KEY) === 'simple') {
+        initialView = 'simple';
+      }
+    } catch {}
+    homePage.setAttribute('data-home-view', initialView);
+  }
+
+  let disposed = false;
+  let applyScreenLayoutsRef: (() => void) | null = null;
+  let resetPanToCenterRef: (() => void) | null = null;
+
+  const viewHandlers: Array<() => void> = [];
+  for (const btn of viewButtons) {
+    const handler = () => {
+      const next = btn.dataset.homeViewSet === 'simple' ? 'simple' : 'desk';
+      try {
+        sessionStorage.setItem(HOME_VIEW_STORAGE_KEY, next);
+      } catch {}
+      if (homePage) {
+        homePage.setAttribute('data-home-view', next);
+      }
+      if (next === 'desk') {
+        resetPanToCenterRef?.();
+        window.requestAnimationFrame(() => {
+          if (!disposed) applyScreenLayoutsRef?.();
+        });
+      }
+    };
+    btn.addEventListener('click', handler);
+    viewHandlers.push(() => btn.removeEventListener('click', handler));
+  }
+
+  if (!stage) {
+    activeCleanup = () => {
+      disposed = true;
+      viewHandlers.forEach((fn) => fn());
+    };
+    return;
+  }
 
   const canvas = stage.querySelector<HTMLElement>('[data-desk-canvas]');
   const bgPrimary = stage.querySelector<HTMLImageElement>(
@@ -83,31 +149,89 @@ export function initDeskHero(): void {
   const screenSlots = Array.from(
     stage.querySelectorAll<HTMLElement>('.desk-screen-slot')
   );
-  const todBtns = Array.from(
-    stage.querySelectorAll<HTMLButtonElement>('[data-tod-option]')
+  const panBtns = Array.from(
+    stage.querySelectorAll<HTMLButtonElement>('[data-pan-target]')
   );
   const clockRoot = stage.querySelector<HTMLElement>('[data-desk-clock]');
   const todBadge = stage.querySelector<HTMLElement>('[data-desk-tod-badge]');
   const playerRoot = stage.querySelector<HTMLElement>('[data-desk-player]');
 
   if (!canvas || !bgPrimary || !bgSecondary || screenSlots.length === 0) {
+    activeCleanup = () => {
+      disposed = true;
+      viewHandlers.forEach((fn) => fn());
+    };
     return;
   }
 
   const timezone = clockRoot?.dataset.timezone || 'America/Los_Angeles';
-  let disposed = false;
-  let todMode: 'auto' | TimeOfDay = 'auto';
+  const reducedMotionQuery = window.matchMedia(
+    '(prefers-reduced-motion: reduce)'
+  );
+
   let currentTod: TimeOfDay = 'day';
   let fadeSeq = 0;
   let fadeTimer: number | null = null;
   let clockTimer: number | null = null;
 
-  try {
-    const saved = sessionStorage.getItem(TOD_STORAGE_KEY);
-    if (saved === 'auto' || isTimeOfDay(saved)) {
-      todMode = saved;
+  // Camera pan state
+  let panZone: PanZone = 'center';
+  let canPan = false;
+  let centerOffsetX = 0;
+  let leftOffsetX = 0;
+  let rightOffsetX = 0;
+  let hoverDwellTimer: number | null = null;
+  let pendingHoverTarget: PanZone | null = null;
+  let resizeRafOuter: number | null = null;
+  let resizeRafInner: number | null = null;
+  let lastWheelPanAt = 0;
+  let touchStartX = 0;
+  let touchStartY = 0;
+  let touchTracking = false;
+
+  const clearHoverDwell = () => {
+    if (hoverDwellTimer !== null) {
+      window.clearTimeout(hoverDwellTimer);
+      hoverDwellTimer = null;
     }
-  } catch {}
+    pendingHoverTarget = null;
+  };
+
+  const syncPanUI = () => {
+    stage.setAttribute('data-pan-active', canPan ? 'true' : 'false');
+    stage.setAttribute('data-pan-zone', panZone);
+    for (const btn of panBtns) {
+      const isCurrent = btn.dataset.panTarget === panZone;
+      btn.classList.toggle('is-active', isCurrent);
+      btn.setAttribute('aria-pressed', isCurrent ? 'true' : 'false');
+    }
+  };
+
+  const applyPanTransform = () => {
+    if (!canPan || panZone === 'center') {
+      canvas.style.transform = '';
+      return;
+    }
+    const targetOffsetX = panZone === 'left' ? leftOffsetX : rightOffsetX;
+    const shiftX = Math.round(targetOffsetX - centerOffsetX);
+    canvas.style.transform =
+      shiftX === 0 ? '' : `translate3d(${shiftX}px, 0, 0)`;
+  };
+
+  const setPanZone = (nextZone: PanZone) => {
+    if (!canPan && nextZone !== 'center') return;
+    if (panZone === nextZone) return;
+    panZone = nextZone;
+    syncPanUI();
+    applyPanTransform();
+  };
+
+  resetPanToCenterRef = () => {
+    clearHoverDwell();
+    panZone = 'center';
+    syncPanUI();
+    applyPanTransform();
+  };
 
   const applyScreenLayouts = () => {
     const viewW = stage.clientWidth;
@@ -118,15 +242,56 @@ export function initDeskHero(): void {
       viewW / SCREENS_CONFIG.width,
       viewH / SCREENS_CONFIG.height
     );
-    const sceneW = SCREENS_CONFIG.width * coverScale;
-    const sceneH = SCREENS_CONFIG.height * coverScale;
-    const offsetX = (viewW - sceneW) / 2;
+    const sceneScale = Math.max(coverScale, MIN_SCENE_SCALE);
+    const sceneW = SCREENS_CONFIG.width * sceneScale;
+    const sceneH = SCREENS_CONFIG.height * sceneScale;
+    const minOffsetX = Math.min(0, viewW - sceneW);
+
+    centerOffsetX = clamp(
+      viewW / 2 - CENTER_FOCUS_X * sceneScale,
+      minOffsetX,
+      0
+    );
+    leftOffsetX = clamp(-PAD_LEFT_X * sceneScale, minOffsetX, 0);
+    rightOffsetX = clamp(viewW - PAD_RIGHT_X * sceneScale, minOffsetX, 0);
+
+    canPan =
+      leftOffsetX - centerOffsetX >= PAN_ACTIVATION_THRESHOLD ||
+      centerOffsetX - rightOffsetX >= PAN_ACTIVATION_THRESHOLD;
+
+    if (!canPan) {
+      clearHoverDwell();
+      panZone = 'center';
+    }
+
     const offsetY = (viewH - sceneH) * 0.46;
 
+    if (resizeRafOuter !== null) {
+      window.cancelAnimationFrame(resizeRafOuter);
+      resizeRafOuter = null;
+    }
+    if (resizeRafInner !== null) {
+      window.cancelAnimationFrame(resizeRafInner);
+      resizeRafInner = null;
+    }
+
+    canvas.classList.add('is-resizing');
     canvas.style.width = `${sceneW.toFixed(2)}px`;
     canvas.style.height = `${sceneH.toFixed(2)}px`;
-    canvas.style.left = `${offsetX.toFixed(2)}px`;
+    canvas.style.left = `${centerOffsetX.toFixed(2)}px`;
     canvas.style.top = `${offsetY.toFixed(2)}px`;
+    syncPanUI();
+    applyPanTransform();
+
+    resizeRafOuter = window.requestAnimationFrame(() => {
+      resizeRafOuter = null;
+      resizeRafInner = window.requestAnimationFrame(() => {
+        resizeRafInner = null;
+        if (!disposed) {
+          canvas.classList.remove('is-resizing');
+        }
+      });
+    });
 
     const pct = (val: number, min: number, span: number) =>
       `${(((val - min) / span) * 100).toFixed(3)}%`;
@@ -145,18 +310,18 @@ export function initDeskHero(): void {
       const boxW = Math.max(1, maxX - minX);
       const boxH = Math.max(1, maxY - minY);
 
-      slot.style.left = `${(minX * coverScale).toFixed(2)}px`;
-      slot.style.top = `${(minY * coverScale).toFixed(2)}px`;
-      slot.style.width = `${(boxW * coverScale).toFixed(2)}px`;
-      slot.style.height = `${(boxH * coverScale).toFixed(2)}px`;
+      slot.style.left = `${(minX * sceneScale).toFixed(2)}px`;
+      slot.style.top = `${(minY * sceneScale).toFixed(2)}px`;
+      slot.style.width = `${(boxW * sceneScale).toFixed(2)}px`;
+      slot.style.height = `${(boxH * sceneScale).toFixed(2)}px`;
       slot.style.transform = '';
       slot.style.clipPath = `polygon(${pct(tl[0], minX, boxW)} ${pct(tl[1], minY, boxH)}, ${pct(tr[0], minX, boxW)} ${pct(tr[1], minY, boxH)}, ${pct(br[0], minX, boxW)} ${pct(br[1], minY, boxH)}, ${pct(bl[0], minX, boxW)} ${pct(bl[1], minY, boxH)})`;
 
       const localCorners: ScreenCorners = {
-        tl: [(tl[0] - minX) * coverScale, (tl[1] - minY) * coverScale],
-        tr: [(tr[0] - minX) * coverScale, (tr[1] - minY) * coverScale],
-        br: [(br[0] - minX) * coverScale, (br[1] - minY) * coverScale],
-        bl: [(bl[0] - minX) * coverScale, (bl[1] - minY) * coverScale]
+        tl: [(tl[0] - minX) * sceneScale, (tl[1] - minY) * sceneScale],
+        tr: [(tr[0] - minX) * sceneScale, (tr[1] - minY) * sceneScale],
+        br: [(br[0] - minX) * sceneScale, (br[1] - minY) * sceneScale],
+        bl: [(bl[0] - minX) * sceneScale, (bl[1] - minY) * sceneScale]
       };
 
       if (key === 'left') {
@@ -189,13 +354,7 @@ export function initDeskHero(): void {
     stage.setAttribute('data-screens-ready', 'true');
   };
 
-  const syncTodButtons = () => {
-    for (const btn of todBtns) {
-      const isCurrent = btn.dataset.todOption === todMode;
-      btn.classList.toggle('is-active', isCurrent);
-      btn.setAttribute('aria-pressed', isCurrent ? 'true' : 'false');
-    }
-  };
+  applyScreenLayoutsRef = applyScreenLayouts;
 
   const applyBackgroundForTod = (nextTod: TimeOfDay, immediate = false) => {
     currentTod = nextTod;
@@ -246,20 +405,6 @@ export function initDeskHero(): void {
     } else {
       loader.onload = commitCrossfade;
       loader.onerror = commitCrossfade;
-    }
-  };
-
-  const setTimeOfDayMode = (mode: 'auto' | TimeOfDay, immediate = false) => {
-    todMode = mode;
-    stage.setAttribute('data-tod-mode', mode);
-    try {
-      sessionStorage.setItem(TOD_STORAGE_KEY, mode);
-    } catch {}
-    syncTodButtons();
-
-    const resolved = mode === 'auto' ? resolveAutoTimeOfDay(timezone) : mode;
-    if (resolved !== currentTod || immediate) {
-      applyBackgroundForTod(resolved, immediate);
     }
   };
 
@@ -316,11 +461,9 @@ export function initDeskHero(): void {
         }
       } catch {}
 
-      if (todMode === 'auto') {
-        const autoTod = resolveAutoTimeOfDay(timezone);
-        if (autoTod !== currentTod) {
-          applyBackgroundForTod(autoTod, false);
-        }
+      const autoTod = resolveAutoTimeOfDay(timezone);
+      if (autoTod !== currentTod) {
+        applyBackgroundForTod(autoTod, false);
       }
 
       const ms = new Date().getMilliseconds();
@@ -328,38 +471,159 @@ export function initDeskHero(): void {
     }
   };
 
-  const todHandlers: Array<() => void> = [];
-  for (const btn of todBtns) {
+  // Pan pill button handlers
+  const panHandlers: Array<() => void> = [];
+  for (const btn of panBtns) {
     const handler = () => {
-      const val = btn.dataset.todOption;
-      if (val === 'auto' || isTimeOfDay(val)) {
-        setTimeOfDayMode(val, false);
+      const target = btn.dataset.panTarget;
+      if (isPanZone(target)) {
+        clearHoverDwell();
+        setPanZone(target);
       }
     };
     btn.addEventListener('click', handler);
-    todHandlers.push(() => btn.removeEventListener('click', handler));
+    panHandlers.push(() => btn.removeEventListener('click', handler));
   }
+
+  // Sticky hysteresis hover-glide camera on narrower screens
+  const scheduleHoverPan = (target: PanZone, delayMs: number) => {
+    if (target === panZone) {
+      clearHoverDwell();
+      return;
+    }
+    if (pendingHoverTarget === target) return;
+    clearHoverDwell();
+    pendingHoverTarget = target;
+    hoverDwellTimer = window.setTimeout(() => {
+      hoverDwellTimer = null;
+      pendingHoverTarget = null;
+      if (!disposed) {
+        setPanZone(target);
+      }
+    }, delayMs);
+  };
+
+  const handlePointerMove = (e: PointerEvent) => {
+    if (!canPan || e.pointerType !== 'mouse' || reducedMotionQuery.matches) {
+      return;
+    }
+    if ((e.target as Element | null)?.closest('.desk-hud')) {
+      clearHoverDwell();
+      return;
+    }
+    const rect = stage.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    const rx = (e.clientX - rect.left) / rect.width;
+
+    if (panZone === 'center') {
+      if (rx < 0.16) scheduleHoverPan('left', 110);
+      else if (rx > 0.84) scheduleHoverPan('right', 110);
+      else clearHoverDwell();
+    } else if (panZone === 'left') {
+      if (rx > 0.84) scheduleHoverPan('right', 110);
+      else if (rx > 0.62) scheduleHoverPan('center', 90);
+      else clearHoverDwell();
+    } else {
+      if (rx < 0.16) scheduleHoverPan('left', 110);
+      else if (rx < 0.38) scheduleHoverPan('center', 90);
+      else clearHoverDwell();
+    }
+  };
+
+  const handlePointerLeave = () => {
+    clearHoverDwell();
+  };
+
+  // Horizontal touch swipe for tablets / touchscreens
+  const handleTouchStart = (e: TouchEvent) => {
+    if (!canPan || e.touches.length !== 1) {
+      touchTracking = false;
+      return;
+    }
+    touchStartX = e.touches[0].clientX;
+    touchStartY = e.touches[0].clientY;
+    touchTracking = true;
+  };
+
+  const handleTouchEnd = (e: TouchEvent) => {
+    if (!canPan || !touchTracking || e.changedTouches.length === 0) {
+      touchTracking = false;
+      return;
+    }
+    touchTracking = false;
+    const dx = e.changedTouches[0].clientX - touchStartX;
+    const dy = e.changedTouches[0].clientY - touchStartY;
+    if (Math.abs(dx) <= 45 || Math.abs(dx) <= Math.abs(dy) * 1.4) return;
+
+    if (dx > 0) {
+      setPanZone(panZone === 'right' ? 'center' : 'left');
+    } else {
+      setPanZone(panZone === 'left' ? 'center' : 'right');
+    }
+  };
+
+  // Horizontal trackpad wheel step
+  const handleWheel = (e: WheelEvent) => {
+    if (!canPan) return;
+    if (
+      Math.abs(e.deltaX) <= Math.abs(e.deltaY) * 1.5 ||
+      Math.abs(e.deltaX) <= 22
+    ) {
+      return;
+    }
+    const now = performance.now();
+    if (now - lastWheelPanAt < 450) return;
+    lastWheelPanAt = now;
+    clearHoverDwell();
+
+    if (e.deltaX > 0) {
+      setPanZone(panZone === 'left' ? 'center' : 'right');
+    } else {
+      setPanZone(panZone === 'right' ? 'center' : 'left');
+    }
+  };
+
+  stage.addEventListener('pointermove', handlePointerMove);
+  stage.addEventListener('pointerleave', handlePointerLeave);
+  stage.addEventListener('touchstart', handleTouchStart, { passive: true });
+  stage.addEventListener('touchend', handleTouchEnd, { passive: true });
+  stage.addEventListener('wheel', handleWheel, { passive: true });
 
   const resizeObserver = new ResizeObserver(() => {
     applyScreenLayouts();
   });
   resizeObserver.observe(stage);
 
-  // Initial layout, lighting sync, live clock, and MacBook player
+  // Initial layout, automatic Seattle lighting sync, live clock, and MacBook player
   applyScreenLayouts();
   const attrTod = stage.dataset.tod;
   if (isTimeOfDay(attrTod)) {
     currentTod = attrTod;
   }
-  setTimeOfDayMode(todMode, true);
+  applyBackgroundForTod(resolveAutoTimeOfDay(timezone), true);
   tickClock();
 
   const cleanupPlayer = playerRoot ? initLaptopPlayer(playerRoot) : () => {};
 
   activeCleanup = () => {
     disposed = true;
+    clearHoverDwell();
+    if (resizeRafOuter !== null) {
+      window.cancelAnimationFrame(resizeRafOuter);
+      resizeRafOuter = null;
+    }
+    if (resizeRafInner !== null) {
+      window.cancelAnimationFrame(resizeRafInner);
+      resizeRafInner = null;
+    }
     resizeObserver.disconnect();
-    todHandlers.forEach((fn) => fn());
+    stage.removeEventListener('pointermove', handlePointerMove);
+    stage.removeEventListener('pointerleave', handlePointerLeave);
+    stage.removeEventListener('touchstart', handleTouchStart);
+    stage.removeEventListener('touchend', handleTouchEnd);
+    stage.removeEventListener('wheel', handleWheel);
+    panHandlers.forEach((fn) => fn());
+    viewHandlers.forEach((fn) => fn());
     if (fadeTimer !== null) {
       window.clearTimeout(fadeTimer);
       fadeTimer = null;

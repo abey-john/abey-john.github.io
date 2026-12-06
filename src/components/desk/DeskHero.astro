@@ -7,8 +7,7 @@ import type { OnwardLink } from '../AboutClassic.astro';
 import type {
   DeskAlbumItem,
   DeskLaunchSummary,
-  DeskTripSummary,
-  TimeOfDay
+  DeskTripSummary
 } from './types';
 import './DeskHero.css';
 
@@ -39,14 +38,6 @@ const {
   featuredTrip,
   albums
 } = Astro.props;
-
-const timeModes: Array<{ value: 'auto' | TimeOfDay; label: string }> = [
-  { value: 'auto', label: 'Auto' },
-  { value: 'morning', label: 'Morning' },
-  { value: 'day', label: 'Day' },
-  { value: 'sunset', label: 'Sunset' },
-  { value: 'night', label: 'Night' }
-];
 ---
 
 <section
@@ -57,7 +48,8 @@ const timeModes: Array<{ value: 'auto' | TimeOfDay; label: string }> = [
     class="desk-stage-frame"
     data-desk-stage
     data-tod="day"
-    data-tod-mode="auto"
+    data-pan-active="false"
+    data-pan-zone="center"
     data-screens-ready="false"
   >
     <div class="desk-scene-canvas" data-desk-canvas>
@@ -128,22 +120,60 @@ const timeModes: Array<{ value: 'auto' | TimeOfDay; label: string }> = [
       />
     </div>
 
-    <!-- Time-of-day lighting switcher -->
+    <!-- Bottom-left pan pills (visible only when viewport requires horizontal panning) -->
     <div
-      class="desk-hud desk-tod-bar"
+      class="desk-hud desk-pan-bar"
       role="group"
-      aria-label="Desk lighting time of day"
+      aria-label="Desk camera focus"
+      data-desk-pan-bar
     >
-      {timeModes.map((m) => (
-        <button
-          type="button"
-          class:list={['tod-pill-btn', { 'is-active': m.value === 'auto' }]}
-          data-tod-option={m.value}
-          aria-pressed={m.value === 'auto' ? 'true' : 'false'}
+      <button
+        type="button"
+        class="desk-hud-btn"
+        data-pan-target="left"
+        aria-pressed="false"
+      >
+        Left
+      </button>
+      <button
+        type="button"
+        class="desk-hud-btn is-active"
+        data-pan-target="center"
+        aria-pressed="true"
+      >
+        Center
+      </button>
+      <button
+        type="button"
+        class="desk-hud-btn"
+        data-pan-target="right"
+        aria-pressed="false"
+      >
+        Right
+      </button>
+    </div>
+
+    <!-- Bottom-right view mode toggle -->
+    <div class="desk-hud desk-view-bar">
+      <button type="button" class="desk-hud-btn" data-home-view-set="simple">
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="13"
+          height="13"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
         >
-          {m.label}
-        </button>
-      ))}
+          <line x1="4" x2="20" y1="6" y2="6" />
+          <line x1="4" x2="20" y1="12" y2="12" />
+          <line x1="4" x2="14" y1="18" y2="18" />
+        </svg>
+        <span>Simple view</span>
+      </button>
     </div>
   </div>
 </section>
@@ -152,49 +182,33 @@ const timeModes: Array<{ value: 'auto' | TimeOfDay; label: string }> = [
   (function syncInitialDeskTimeOfDay() {
     var stage = document.querySelector('[data-desk-stage]');
     if (!stage) return;
-    var mode = 'auto';
-    try {
-      var saved = sessionStorage.getItem('eebo:desk-tod');
-      if (
-        saved === 'auto' ||
-        saved === 'morning' ||
-        saved === 'day' ||
-        saved === 'sunset' ||
-        saved === 'night'
-      ) {
-        mode = saved;
-      }
-    } catch (e) {}
 
-    var resolved = mode;
-    if (mode === 'auto') {
-      try {
-        var now = new Date();
-        var parts = new Intl.DateTimeFormat('en-US', {
-          timeZone: 'America/Los_Angeles',
-          hour: 'numeric',
-          minute: '2-digit',
-          hour12: false
-        }).formatToParts(now);
-        var hour = 12;
-        var minute = 0;
-        for (var i = 0; i < parts.length; i++) {
-          if (parts[i].type === 'hour') hour = parseInt(parts[i].value, 10);
-          if (parts[i].type === 'minute') minute = parseInt(parts[i].value, 10);
-        }
-        if (hour === 24) hour = 0;
-        var mins = hour * 60 + minute;
-        if (mins >= 300 && mins < 600) resolved = 'morning';
-        else if (mins >= 600 && mins < 1020) resolved = 'day';
-        else if (mins >= 1020 && mins < 1230) resolved = 'sunset';
-        else resolved = 'night';
-      } catch (e) {
-        resolved = 'day';
+    var resolved = 'day';
+    try {
+      var now = new Date();
+      var parts = new Intl.DateTimeFormat('en-US', {
+        timeZone: 'America/Los_Angeles',
+        hour: 'numeric',
+        minute: '2-digit',
+        hour12: false
+      }).formatToParts(now);
+      var hour = 12;
+      var minute = 0;
+      for (var i = 0; i < parts.length; i++) {
+        if (parts[i].type === 'hour') hour = parseInt(parts[i].value, 10);
+        if (parts[i].type === 'minute') minute = parseInt(parts[i].value, 10);
       }
+      if (hour === 24) hour = 0;
+      var mins = hour * 60 + minute;
+      if (mins >= 300 && mins < 600) resolved = 'morning';
+      else if (mins >= 600 && mins < 1020) resolved = 'day';
+      else if (mins >= 1020 && mins < 1230) resolved = 'sunset';
+      else resolved = 'night';
+    } catch (e) {
+      resolved = 'day';
     }
 
     stage.setAttribute('data-tod', resolved);
-    stage.setAttribute('data-tod-mode', mode);
     var img = stage.querySelector('[data-desk-bg-primary]');
     if (img && resolved !== 'day') {
       img.setAttribute('src', '/assets/desk/1920/desk-' + resolved + '.webp');
