@@ -1,0 +1,76 @@
+---
+import BentoAbout from './BentoAbout.astro';
+import BentoPhoto from './BentoPhoto.astro';
+import BentoMusic from './BentoMusic.astro';
+import BentoDevelopment from './BentoDevelopment.astro';
+import BentoTravel from './BentoTravel.astro';
+import BentoNow from './BentoNow.astro';
+import type { SiteConfig } from '../../config';
+import type {
+  DeskAlbumItem,
+  DeskLaunchSummary,
+  DeskTripSummary
+} from '../desk/types';
+import type { HomeNowSummary } from '../../utils/showcase-data';
+import './HomeBento.css';
+
+interface Props {
+  siteConfig: SiteConfig;
+  avatarSrc?: string;
+  aboutData?: {
+    photo?: string;
+    photoCaption?: string;
+    photoAlt?: string;
+  };
+  launches: DeskLaunchSummary[];
+  cityCount: number;
+  parkCount: number;
+  featuredTrip: DeskTripSummary | null;
+  albums: DeskAlbumItem[];
+  nowSummary: HomeNowSummary | null;
+}
+
+const {
+  siteConfig,
+  avatarSrc,
+  aboutData,
+  launches,
+  cityCount,
+  parkCount,
+  featuredTrip,
+  albums,
+  nowSummary
+} = Astro.props;
+
+const photoSrc = aboutData?.photo;
+---
+
+<div class="home-bento">
+  <BentoAbout
+    siteConfig={siteConfig}
+    avatarSrc={avatarSrc}
+    hasPhoto={Boolean(photoSrc)}
+  >
+    <slot />
+  </BentoAbout>
+
+  {photoSrc && (
+    <BentoPhoto
+      src={photoSrc}
+      alt={aboutData?.photoAlt}
+      caption={aboutData?.photoCaption}
+    />
+  )}
+
+  <BentoMusic albums={albums} />
+
+  <BentoDevelopment launches={launches} />
+
+  <BentoTravel
+    cityCount={cityCount}
+    parkCount={parkCount}
+    featuredTrip={featuredTrip}
+  />
+
+  <BentoNow nowSummary={nowSummary} />
+</div>

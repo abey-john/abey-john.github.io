@@ -1,0 +1,46 @@
+---
+import type { DeskLaunchSummary } from '../desk/types';
+
+interface Props {
+  launches: DeskLaunchSummary[];
+}
+
+const { launches } = Astro.props;
+---
+
+<section class="bento-card bento-dev" aria-label="Development highlights">
+  <header class="bento-card-header">
+    <h2 class="bento-eyebrow">Development</h2>
+    <a href="/development/" class="bento-more-link">
+      All &rarr;
+    </a>
+  </header>
+
+  {launches.length > 0 ? (
+    <ul class="bento-dev-list">
+      {launches.map((item) => {
+        const isInternal = item.url.startsWith('/');
+        return (
+          <li class="bento-dev-item">
+            <a
+              href={item.url}
+              target={isInternal ? undefined : '_blank'}
+              rel={isInternal ? undefined : 'noopener noreferrer'}
+              class="bento-dev-link"
+            >
+              <div class="bento-dev-copy">
+                <span class="bento-dev-title">{item.title}</span>
+                {item.role && <span class="bento-dev-role">{item.role}</span>}
+              </div>
+              <span class="bento-dev-arrow" aria-hidden="true">
+                {isInternal ? '\u2192' : '\u2197'}
+              </span>
+            </a>
+          </li>
+        );
+      })}
+    </ul>
+  ) : (
+    <p class="bento-empty">Projects currently offline.</p>
+  )}
+</section>

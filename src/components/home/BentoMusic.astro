@@ -1,0 +1,198 @@
+---
+import type { DeskAlbumItem } from '../desk/types';
+
+interface Props {
+  albums: DeskAlbumItem[];
+}
+
+const { albums } = Astro.props;
+const initialAlbum = albums[0] ?? null;
+const albumsJson = JSON.stringify(albums);
+---
+
+<section
+  class="bento-card bento-music"
+  aria-label="Music rotation"
+  data-bento-player
+>
+  {initialAlbum && (
+    <div class="bento-music-ambient" aria-hidden="true">
+      <img
+        data-player-ambient
+        src={initialAlbum.cover}
+        alt=""
+        loading="eager"
+        decoding="async"
+      />
+    </div>
+  )}
+
+  <div class="bento-music-inner">
+    <header class="bento-card-header">
+      <h2 class="bento-eyebrow">Music</h2>
+      <a href="/music/" class="bento-more-link">
+        Music &rarr;
+      </a>
+    </header>
+
+    {initialAlbum ? (
+      <div class="bento-music-body">
+        <div class="bento-music-hero">
+          <div class="bento-album-art-frame">
+            <img
+              data-player-cover
+              src={initialAlbum.cover}
+              alt={`${initialAlbum.title} by ${initialAlbum.artist}`}
+              width="240"
+              height="240"
+              loading="eager"
+              decoding="async"
+            />
+          </div>
+
+          <div class="bento-music-meta">
+            <div class="bento-music-title" data-player-title>
+              {initialAlbum.title}
+            </div>
+            <div class="bento-music-artist" data-player-artist>
+              {initialAlbum.artist}
+            </div>
+          </div>
+        </div>
+
+        <div class="bento-music-deck">
+          <div class="bento-progress-row">
+            <span class="bento-time-label" data-player-elapsed>
+              0:00
+            </span>
+            <div
+              class="bento-progress-track"
+              data-player-scrubber
+              aria-hidden="true"
+            >
+              <div class="bento-progress-fill" data-player-progress-fill />
+            </div>
+            <span class="bento-time-label">0:30</span>
+          </div>
+
+          <div class="bento-controls-row">
+            <button
+              type="button"
+              class="bento-ctrl-btn"
+              data-player-prev
+              aria-label="Previous album"
+              title="Previous album"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                fill="currentColor"
+                width="16"
+                height="16"
+                aria-hidden="true"
+              >
+                <path d="M6 6h2v12H6zm3.5 6 8.5 6V6z" />
+              </svg>
+            </button>
+
+            <button
+              type="button"
+              class="bento-play-btn"
+              data-player-toggle
+              aria-label={`Play preview of ${initialAlbum.title}`}
+              aria-pressed="false"
+            >
+              <svg
+                class="icon-play"
+                viewBox="0 0 24 24"
+                fill="currentColor"
+                width="16"
+                height="16"
+                aria-hidden="true"
+              >
+                <path d="M8 5.14v14l11-7-11-7z" />
+              </svg>
+              <svg
+                class="icon-pause"
+                viewBox="0 0 24 24"
+                fill="currentColor"
+                width="16"
+                height="16"
+                aria-hidden="true"
+              >
+                <rect x="6" y="4" width="4" height="16" rx="1" />
+                <rect x="14" y="4" width="4" height="16" rx="1" />
+              </svg>
+              <svg
+                class="icon-spinner"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.5"
+                width="16"
+                height="16"
+                aria-hidden="true"
+              >
+                <path d="M21 12a9 9 0 1 1-6.219-8.56" />
+              </svg>
+            </button>
+
+            <button
+              type="button"
+              class="bento-ctrl-btn"
+              data-player-next
+              aria-label="Next album"
+              title="Next album"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                fill="currentColor"
+                width="16"
+                height="16"
+                aria-hidden="true"
+              >
+                <path d="m6 18 8.5-6L6 6v12zM16 6v12h2V6h-2z" />
+              </svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    ) : (
+      <p class="bento-empty">Listening history currently offline.</p>
+    )}
+  </div>
+
+  <script
+    is:inline
+    type="application/json"
+    data-bento-albums
+    set:html={albumsJson}
+  />
+</section>
+
+<script>
+  import { initAlbumPlayer } from '../music/album-player';
+
+  let cleanups: Array<() => void> = [];
+
+  function cleanupBentoPlayers() {
+    cleanups.forEach((fn) => fn());
+    cleanups = [];
+  }
+
+  function initBentoPlayers() {
+    cleanupBentoPlayers();
+    const roots = document.querySelectorAll<HTMLElement>('[data-bento-player]');
+    roots.forEach((root) => {
+      cleanups.push(
+        initAlbumPlayer(root, {
+          sourceId: 'home-bento-music',
+          dataSelector: '[data-bento-albums]'
+        })
+      );
+    });
+  }
+
+  initBentoPlayers();
+  document.addEventListener('astro:page-load', initBentoPlayers);
+  document.addEventListener('astro:before-swap', cleanupBentoPlayers);
+</script>

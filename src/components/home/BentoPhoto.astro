@@ -1,0 +1,24 @@
+---
+import MediaImage from '../MediaImage.astro';
+
+interface Props {
+  src: string;
+  alt?: string;
+  caption?: string;
+}
+
+const { src, alt = 'About photo', caption } = Astro.props;
+---
+
+<figure class="bento-card bento-photo">
+  <MediaImage
+    src={src}
+    alt={alt}
+    width={902}
+    quality={95}
+    loading="eager"
+    class="bento-photo-wrapper"
+    imageClass="bento-photo-img"
+  />
+  {caption && <figcaption class="bento-photo-caption">{caption}</figcaption>}
+</figure>

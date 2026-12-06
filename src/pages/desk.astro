@@ -1,180 +1,19 @@
 ---
-import { getCollection, getEntry, render } from 'astro:content';
-import { getImage } from 'astro:assets';
 import Layout from '../layouts/Layout.astro';
 import DeskHero from '../components/desk/DeskHero.astro';
-import type { OnwardLink } from '../components/AboutClassic.astro';
-import { getSiteConfig } from '../config';
-import { getNotionImageMetadata } from '../utils/images';
-import { getNormalizedAlbumArtistKey } from '../utils/audio-preview-matching';
-import { sortTripsByDateDesc } from '../utils/trips';
-import type {
-  DeskAlbumItem,
-  DeskLaunchSummary,
-  DeskTripSummary
-} from '../components/desk/types';
+import { getShowcaseData } from '../utils/showcase-data';
 
-const siteConfig = await getSiteConfig();
-const aboutEntry = await getEntry('about', 'index');
-const { Content } = aboutEntry ? await render(aboutEntry) : { Content: null };
-const avatarSrc = aboutEntry?.data?.avatar;
-
-const onwardLinks: OnwardLink[] = [
-  {
-    href: '/development/',
-    title: 'Development',
-    description: 'Some of my technical work.',
-    key: 'development'
-  },
-  {
-    href: '/travel/',
-    title: 'Travel',
-    description: "I've got things to do and places to be.",
-    key: 'travel'
-  },
-  {
-    href: '/music/',
-    title: 'Music',
-    description: 'Put the headphones on.',
-    key: 'music'
-  },
-  {
-    href: '/now/',
-    title: 'Now',
-    description: "What I'm currently up to.",
-    key: 'now'
-  }
-];
-
-// Top 3 Development launches (professional first, then personal, ordered)
-const allLaunches = await getCollection('launches');
-const deskLaunches: DeskLaunchSummary[] = [...allLaunches]
-  .sort((a, b) => {
-    if (a.data.category !== b.data.category) {
-      return a.data.category === 'professional' ? -1 : 1;
-    }
-    return a.data.order - b.data.order;
-  })
-  .slice(0, 3)
-  .map((item) => ({
-    id: item.data.id,
-    category: item.data.category,
-    title: item.data.title,
-    role: item.data.role,
-    url: item.data.url
-  }));
-
-// Travel summary (excluding venue easter-egg pins)
-const allPlaces = await getCollection('places');
-const cityCount = allPlaces.filter((p) => p.data.type === 'city').length;
-const parkCount = allPlaces.filter((p) => p.data.type === 'park').length;
-
-const allTrips = await getCollection('trips');
-const tripsWithStops = sortTripsByDateDesc(
-  allTrips.filter((t) => t.data.stops.length > 0)
-);
-const latestTripEntry = tripsWithStops[0] ?? null;
-const featuredTrip: DeskTripSummary | null = latestTripEntry
-  ? {
-      name: latestTripEntry.data.name,
-      date: latestTripEntry.data.date,
-      stopsCount: latestTripEntry.data.stops.length,
-      distanceMiles: latestTripEntry.data.distanceMiles,
-      firstStop: latestTripEntry.data.stops[0].name,
-      lastStop:
-        latestTripEntry.data.stops[latestTripEntry.data.stops.length - 1].name
-    }
-  : null;
-
-// MacBook Music Player: Spotlight + Recent Listen + sorted Vinyl Wall (deduplicated)
-async function resolveCoverUrl(src: string): Promise<string> {
-  const meta = await getNotionImageMetadata(src);
-  if (!meta) return src;
-  const optimized = await getImage({
-    src: meta,
-    width: 240,
-    height: 240,
-    format: 'webp',
-    quality: 90
-  });
-  return optimized.src;
-}
-
-const musicEntry = await getEntry('music', 'content');
-const deskAlbums: DeskAlbumItem[] = [];
-const seenAlbumKeys = new Set<string>();
-
-if (musicEntry?.data) {
-  const { recommendation, recentListen, vinyl = [] } = musicEntry.data;
-  const ratingMax = siteConfig.ratingMax || 10;
-
-  const pushUniqueAlbum = async (candidate: DeskAlbumItem) => {
-    const key = getNormalizedAlbumArtistKey(candidate.title, candidate.artist);
-    if (seenAlbumKeys.has(key)) return;
-    seenAlbumKeys.add(key);
-    candidate.cover = await resolveCoverUrl(candidate.cover);
-    deskAlbums.push(candidate);
-  };
-
-  if (recommendation) {
-    await pushUniqueAlbum({
-      id: 'spotlight',
-      badge: 'Spotlight',
-      title: recommendation.title,
-      artist: recommendation.artist,
-      cover: recommendation.cover,
-      rating: recommendation.rating,
-      ratingMax,
-      previewUrl: recommendation.previewUrl,
-      previewTrack: recommendation.previewTrack
-    });
-  }
-
-  if (recentListen) {
-    await pushUniqueAlbum({
-      id: 'recent',
-      badge: 'Recent Listen',
-      title: recentListen.title,
-      artist: recentListen.artist,
-      cover: recentListen.cover,
-      rating: recentListen.rating,
-      ratingMax,
-      previewUrl: recentListen.previewUrl,
-      previewTrack: recentListen.previewTrack
-    });
-  }
-
-  const getSortKey = (name: string) =>
-    (name || '')
-      .replace(/^the\s+/i, '')
-      .trim()
-      .toLowerCase();
-
-  const sortedVinyl = [...vinyl].sort((a, b) => {
-    const artistCmp = getSortKey(a.artist).localeCompare(
-      getSortKey(b.artist),
-      undefined,
-      { sensitivity: 'base' }
-    );
-    if (artistCmp !== 0) return artistCmp;
-    return (a.title || '').localeCompare(b.title || '', undefined, {
-      sensitivity: 'base'
-    });
-  });
-
-  for (let i = 0; i < sortedVinyl.length; i++) {
-    const v = sortedVinyl[i];
-    await pushUniqueAlbum({
-      id: `vinyl-${i}`,
-      badge: 'Vinyl Wall',
-      title: v.title,
-      artist: v.artist,
-      cover: v.cover,
-      previewUrl: v.previewUrl,
-      previewTrack: v.previewTrack
-    });
-  }
-}
+const {
+  siteConfig,
+  avatarSrc,
+  Content,
+  onwardLinks,
+  launches,
+  cityCount,
+  parkCount,
+  featuredTrip,
+  albums
+} = await getShowcaseData();
 ---
 
 <Layout
@@ -189,11 +28,11 @@ if (musicEntry?.data) {
         avatarSrc={avatarSrc}
         Content={Content}
         onwardLinks={onwardLinks}
-        launches={deskLaunches}
+        launches={launches}
         cityCount={cityCount}
         parkCount={parkCount}
         featuredTrip={featuredTrip}
-        albums={deskAlbums}
+        albums={albums}
       />
     </div>
 

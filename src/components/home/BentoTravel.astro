@@ -1,0 +1,51 @@
+---
+import type { DeskTripSummary } from '../desk/types';
+
+interface Props {
+  cityCount: number;
+  parkCount: number;
+  featuredTrip: DeskTripSummary | null;
+}
+
+const { cityCount, parkCount, featuredTrip } = Astro.props;
+
+const routeMeta = featuredTrip
+  ? [
+      featuredTrip.stopsCount > 0 ? `${featuredTrip.stopsCount} stops` : '',
+      featuredTrip.distanceMiles > 0
+        ? `${Math.round(featuredTrip.distanceMiles)} mi`
+        : '',
+      featuredTrip.date || ''
+    ]
+      .filter(Boolean)
+      .join(' \u2022 ')
+  : '';
+---
+
+<section class="bento-card bento-travel" aria-label="Travel highlights">
+  <header class="bento-card-header">
+    <h2 class="bento-eyebrow">Travel</h2>
+    <a href="/travel/" class="bento-more-link">
+      Map &rarr;
+    </a>
+  </header>
+
+  <div class="bento-travel-stats">
+    <a href="/travel/" class="bento-stat-card">
+      <span class="bento-stat-val">{cityCount}</span>
+      <span class="bento-stat-lbl">Cities</span>
+    </a>
+    <a href="/travel/" class="bento-stat-card">
+      <span class="bento-stat-val">{parkCount}</span>
+      <span class="bento-stat-lbl">Nat'l Parks</span>
+    </a>
+  </div>
+
+  {featuredTrip && (
+    <a href="/travel/" class="bento-route-card">
+      <span class="bento-route-kicker">Latest Route</span>
+      <span class="bento-route-name">{featuredTrip.name}</span>
+      {routeMeta && <span class="bento-route-meta">{routeMeta}</span>}
+    </a>
+  )}
+</section>

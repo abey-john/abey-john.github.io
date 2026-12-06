@@ -1,0 +1,50 @@
+---
+import LocalTimeBadge from '../LocalTimeBadge.astro';
+import MediaImage from '../MediaImage.astro';
+import type { SiteConfig } from '../../config';
+
+interface Props {
+  siteConfig: SiteConfig;
+  avatarSrc?: string;
+  hasPhoto?: boolean;
+}
+
+const { siteConfig, avatarSrc, hasPhoto = false } = Astro.props;
+---
+
+<section
+  class:list={['bento-card', 'bento-about', { 'bento-about--full': !hasPhoto }]}
+  aria-label="About"
+>
+  <header class="bento-about-header">
+    <div class="bento-identity">
+      {avatarSrc && (
+        <MediaImage
+          src={avatarSrc}
+          alt={siteConfig.name}
+          width={168}
+          quality={95}
+          loading="eager"
+          class="bento-avatar-frame"
+          imageClass="bento-avatar-img"
+        />
+      )}
+      <div class="bento-title-group">
+        <h1 class="bento-name">{siteConfig.name}</h1>
+        <p class="bento-meta">
+          <span>{siteConfig.role}</span>
+          <span class="bento-meta-sep" aria-hidden="true">
+            &bull;
+          </span>
+          <span>{siteConfig.location}</span>
+        </p>
+      </div>
+    </div>
+
+    <LocalTimeBadge class="bento-time-badge" />
+  </header>
+
+  <div class="prose bento-bio">
+    <slot />
+  </div>
+</section>

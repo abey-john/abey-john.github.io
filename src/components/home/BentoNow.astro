@@ -1,0 +1,49 @@
+---
+import type { HomeNowSummary } from '../../utils/showcase-data';
+
+interface Props {
+  nowSummary: HomeNowSummary | null;
+}
+
+const { nowSummary } = Astro.props;
+const showDistinctTitle =
+  nowSummary?.title &&
+  nowSummary.title.trim().toLowerCase() !== 'now' &&
+  nowSummary.title !== nowSummary.dateLabel;
+---
+
+<section class="bento-card bento-now" aria-label="Current snapshot">
+  <header class="bento-card-header">
+    <h2 class="bento-eyebrow">Now</h2>
+    <a href="/now/" class="bento-more-link">
+      Read &rarr;
+    </a>
+  </header>
+
+  {nowSummary ? (
+    <div class="bento-now-body">
+      <div class="bento-now-head">
+        {nowSummary.dateLabel && (
+          <time
+            class="bento-now-date"
+            datetime={nowSummary.isoDate || undefined}
+          >
+            {nowSummary.dateLabel}
+          </time>
+        )}
+        {showDistinctTitle && (
+          <h3 class="bento-now-title">{nowSummary.title}</h3>
+        )}
+      </div>
+
+      <p class="bento-now-excerpt">{nowSummary.excerpt}</p>
+
+      <a href="/now/" class="bento-now-cta">
+        <span>Check out what I'm up to</span>
+        <span aria-hidden="true">&rarr;</span>
+      </a>
+    </div>
+  ) : (
+    <p class="bento-empty">Snapshot currently updating.</p>
+  )}
+</section>
