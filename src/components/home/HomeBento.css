@@ -236,16 +236,17 @@ html[data-theme='dark'] .bento-music-ambient {
 .bento-music-hero {
   display: flex;
   align-items: center;
-  gap: 1rem;
+  gap: 1.1rem;
+  margin: auto 0;
 }
 
 .bento-album-art-frame {
-  width: 92px;
-  height: 92px;
-  border-radius: 10px;
+  width: 112px;
+  height: 112px;
+  border-radius: 12px;
   overflow: hidden;
   border: 1px solid var(--color-border);
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.12);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.14);
   flex-shrink: 0;
   background-color: var(--color-border-subtle);
 }
@@ -260,12 +261,12 @@ html[data-theme='dark'] .bento-music-ambient {
 .bento-music-meta {
   display: flex;
   flex-direction: column;
-  gap: 0.22rem;
+  gap: 0.25rem;
   min-width: 0;
 }
 
 .bento-music-title {
-  font-size: 1.05rem;
+  font-size: 1.15rem;
   font-weight: 700;
   line-height: 1.22;
   letter-spacing: -0.02em;
@@ -497,7 +498,7 @@ html[data-theme='dark'] .bento-music-ambient {
   display: flex;
   flex-direction: column;
   gap: 0.15rem;
-  padding: 0.85rem 0.95rem;
+  padding: 0.78rem 0.85rem;
   border-radius: 10px;
   border: 1px solid var(--color-border);
   background-color: var(--color-border-subtle);
@@ -516,7 +517,7 @@ html[data-theme='dark'] .bento-music-ambient {
 
 .bento-stat-val {
   font-family: var(--font-heading, var(--font-sans));
-  font-size: 1.65rem;
+  font-size: 1.55rem;
   font-weight: 700;
   line-height: 1.05;
   letter-spacing: -0.03em;
@@ -581,57 +582,63 @@ html[data-theme='dark'] .bento-music-ambient {
 .bento-now-body {
   display: flex;
   flex-direction: column;
-  gap: 0.65rem;
+  gap: 0.85rem;
   flex: 1;
 }
 
-.bento-now-head {
+.bento-now-clock {
   display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
+  align-items: center;
+  max-width: 100%;
 }
 
-.bento-now-date {
+.bento-now-clock .local-time-badge {
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+
+.bento-now-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  margin-top: auto;
+  padding: 0.8rem 0.95rem;
+  border-radius: 10px;
+  border: 1px solid var(--color-border);
+  background-color: var(--color-border-subtle);
+  text-decoration: none;
+  color: var(--color-text);
+  transition:
+    border-color 0.16s ease,
+    background-color 0.16s ease;
+}
+
+.bento-now-card:hover {
+  border-color: var(--color-accent);
+  background-color: var(--color-bg);
+  color: var(--color-text);
+}
+
+.bento-now-kicker {
   font-family: var(--font-mono);
-  font-size: 0.75rem;
-  color: var(--color-text-muted);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--color-accent);
 }
 
 .bento-now-title {
   margin: 0;
-  font-size: 0.95rem;
+  font-size: 0.9375rem;
   font-weight: 600;
   line-height: 1.3;
   color: var(--color-text);
 }
 
-.bento-now-excerpt {
-  margin: 0;
-  font-size: 0.9375rem;
-  line-height: 1.6;
-  color: var(--color-text);
-  display: -webkit-box;
-  -webkit-line-clamp: 5;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.bento-now-cta {
-  margin-top: auto;
-  padding-top: 0.25rem;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  align-self: flex-start;
-  font-size: var(--font-size-sm);
-  font-weight: 500;
-  color: var(--color-accent);
-  text-decoration: none;
-}
-
-.bento-now-cta:hover {
-  color: var(--color-accent-hover);
-  text-decoration: underline;
+.bento-now-sub {
+  font-size: 0.8125rem;
+  color: var(--color-text-muted);
 }
 
 /* =========================================================
@@ -700,12 +707,21 @@ html[data-theme='dark'] .bento-music-ambient {
     grid-column: span 5;
   }
 
+  .bento-album-art-frame {
+    width: 148px;
+    height: 148px;
+  }
+
   .bento-dev {
     grid-column: span 7;
   }
 
   .bento-travel {
     grid-column: span 7;
+  }
+
+  .bento-travel-stats {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
   .bento-now {

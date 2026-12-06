@@ -4,10 +4,20 @@ import type { DeskTripSummary } from '../desk/types';
 interface Props {
   cityCount: number;
   parkCount: number;
+  landmarkCount: number;
+  venueCount: number;
   featuredTrip: DeskTripSummary | null;
 }
 
-const { cityCount, parkCount, featuredTrip } = Astro.props;
+const { cityCount, parkCount, landmarkCount, venueCount, featuredTrip } =
+  Astro.props;
+
+const placeStats = [
+  { count: cityCount, label: 'Cities' },
+  { count: parkCount, label: 'Parks' },
+  { count: landmarkCount, label: 'Landmarks' },
+  { count: venueCount, label: 'Venues' }
+];
 
 const routeMeta = featuredTrip
   ? [
@@ -31,14 +41,12 @@ const routeMeta = featuredTrip
   </header>
 
   <div class="bento-travel-stats">
-    <a href="/travel/" class="bento-stat-card">
-      <span class="bento-stat-val">{cityCount}</span>
-      <span class="bento-stat-lbl">Cities</span>
-    </a>
-    <a href="/travel/" class="bento-stat-card">
-      <span class="bento-stat-val">{parkCount}</span>
-      <span class="bento-stat-lbl">Nat'l Parks</span>
-    </a>
+    {placeStats.map((stat) => (
+      <a href="/travel/" class="bento-stat-card">
+        <span class="bento-stat-val">{stat.count}</span>
+        <span class="bento-stat-lbl">{stat.label}</span>
+      </a>
+    ))}
   </div>
 
   {featuredTrip && (

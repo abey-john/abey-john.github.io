@@ -40,6 +40,8 @@ export interface ShowcaseData {
   launches: DeskLaunchSummary[];
   cityCount: number;
   parkCount: number;
+  landmarkCount: number;
+  venueCount: number;
   featuredTrip: DeskTripSummary | null;
   albums: DeskAlbumItem[];
   latestNow: HomeNowSummary | null;
@@ -72,8 +74,8 @@ async function resolveCoverUrl(src: string): Promise<string> {
   if (!meta) return src;
   const optimized = await getImage({
     src: meta,
-    width: 240,
-    height: 240,
+    width: 360,
+    height: 360,
     format: 'webp',
     quality: 90
   });
@@ -134,10 +136,14 @@ export async function getShowcaseData(): Promise<ShowcaseData> {
       url: item.data.url
     }));
 
-  // Travel summary (excluding venue easter-egg pins)
+  // Travel summary
   const allPlaces = await getCollection('places');
   const cityCount = allPlaces.filter((p) => p.data.type === 'city').length;
   const parkCount = allPlaces.filter((p) => p.data.type === 'park').length;
+  const landmarkCount = allPlaces.filter(
+    (p) => p.data.type === 'landmark'
+  ).length;
+  const venueCount = allPlaces.filter((p) => p.data.type === 'venue').length;
 
   const allTrips = await getCollection('trips');
   const tripsWithStops = sortTripsByDateDesc(
@@ -271,6 +277,8 @@ export async function getShowcaseData(): Promise<ShowcaseData> {
     launches,
     cityCount,
     parkCount,
+    landmarkCount,
+    venueCount,
     featuredTrip,
     albums,
     latestNow

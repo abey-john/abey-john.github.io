@@ -25,6 +25,8 @@ interface Props {
   launches: DeskLaunchSummary[];
   cityCount: number;
   parkCount: number;
+  landmarkCount: number;
+  venueCount: number;
   featuredTrip: DeskTripSummary | null;
   albums: DeskAlbumItem[];
   nowSummary: HomeNowSummary | null;
@@ -37,6 +39,8 @@ const {
   launches,
   cityCount,
   parkCount,
+  landmarkCount,
+  venueCount,
   featuredTrip,
   albums,
   nowSummary
@@ -69,6 +73,8 @@ const photoSrc = aboutData?.photo;
   <BentoTravel
     cityCount={cityCount}
     parkCount={parkCount}
+    landmarkCount={landmarkCount}
+    venueCount={venueCount}
     featuredTrip={featuredTrip}
   />
 

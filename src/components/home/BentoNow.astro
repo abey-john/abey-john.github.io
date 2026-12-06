@@ -1,4 +1,5 @@
 ---
+import LocalTimeBadge from '../LocalTimeBadge.astro';
 import type { HomeNowSummary } from '../../utils/showcase-data';
 
 interface Props {
@@ -20,30 +21,22 @@ const showDistinctTitle =
     </a>
   </header>
 
-  {nowSummary ? (
-    <div class="bento-now-body">
-      <div class="bento-now-head">
-        {nowSummary.dateLabel && (
-          <time
-            class="bento-now-date"
-            datetime={nowSummary.isoDate || undefined}
-          >
-            {nowSummary.dateLabel}
-          </time>
-        )}
-        {showDistinctTitle && (
-          <h3 class="bento-now-title">{nowSummary.title}</h3>
-        )}
-      </div>
-
-      <p class="bento-now-excerpt">{nowSummary.excerpt}</p>
-
-      <a href="/now/" class="bento-now-cta">
-        <span>Check out what I'm up to</span>
-        <span aria-hidden="true">&rarr;</span>
-      </a>
+  <div class="bento-now-body">
+    <div class="bento-now-clock">
+      <LocalTimeBadge class="bento-time-badge" />
     </div>
-  ) : (
-    <p class="bento-empty">Snapshot currently updating.</p>
-  )}
+
+    <a href="/now/" class="bento-now-card">
+      <time
+        class="bento-now-kicker"
+        datetime={nowSummary?.isoDate || undefined}
+      >
+        {nowSummary?.dateLabel || 'Latest Update'}
+      </time>
+      <span class="bento-now-title">
+        {showDistinctTitle ? nowSummary?.title : "What I'm currently up to"}
+      </span>
+      <span class="bento-now-sub">See what I'm currently up to &rarr;</span>
+    </a>
+  </div>
 </section>
