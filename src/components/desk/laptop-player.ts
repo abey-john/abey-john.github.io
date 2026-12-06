@@ -23,11 +23,16 @@ export function initLaptopPlayer(root: HTMLElement): () => void {
 
   const badgeEl = root.querySelector<HTMLElement>('[data-player-badge]');
   const counterEl = root.querySelector<HTMLElement>('[data-player-counter]');
+  const ambientEl = root.querySelector<HTMLImageElement>(
+    '[data-player-ambient]'
+  );
   const coverEl = root.querySelector<HTMLImageElement>('[data-player-cover]');
   const titleEl = root.querySelector<HTMLElement>('[data-player-title]');
   const artistEl = root.querySelector<HTMLElement>('[data-player-artist]');
   const ratingEl = root.querySelector<HTMLElement>('[data-player-rating]');
   const statusEl = root.querySelector<HTMLElement>('[data-player-status]');
+  const elapsedEl = root.querySelector<HTMLElement>('[data-player-elapsed]');
+  const scrubberEl = root.querySelector<HTMLElement>('[data-player-scrubber]');
   const progressEl = root.querySelector<HTMLElement>(
     '[data-player-progress-fill]'
   );
@@ -42,6 +47,11 @@ export function initLaptopPlayer(root: HTMLElement): () => void {
   let audioIndex: number | null = null;
   let abortController: AbortController | null = null;
   let disposed = false;
+
+  const formatSeconds = (seconds: number) => {
+    const clamped = Math.max(0, Math.floor(seconds));
+    return `0:${String(clamped).padStart(2, '0')}`;
+  };
 
   const setProgress = (pct: number) => {
     if (progressEl) {
@@ -70,6 +80,9 @@ export function initLaptopPlayer(root: HTMLElement): () => void {
     if (toggleBtn) {
       toggleBtn.setAttribute('aria-pressed', 'false');
     }
+    if (elapsedEl) {
+      elapsedEl.textContent = '0:00';
+    }
     setProgress(0);
   };
 
@@ -88,6 +101,9 @@ export function initLaptopPlayer(root: HTMLElement): () => void {
     if (badgeEl) badgeEl.textContent = item.badge;
     if (counterEl)
       counterEl.textContent = `${currentIndex + 1} / ${albums.length}`;
+    if (ambientEl) {
+      ambientEl.src = item.cover;
+    }
     if (coverEl) {
       coverEl.src = item.cover;
       coverEl.alt = `${item.title} by ${item.artist}`;
@@ -157,6 +173,11 @@ export function initLaptopPlayer(root: HTMLElement): () => void {
         } catch {}
       }
 
+      if (elapsedEl) {
+        elapsedEl.textContent = formatSeconds(
+          Math.min(MAX_PREVIEW_SECONDS, cur)
+        );
+      }
       setProgress((cur / MAX_PREVIEW_SECONDS) * 100);
     });
 
@@ -290,6 +311,30 @@ export function initLaptopPlayer(root: HTMLElement): () => void {
   const onToggleClick = () => {
     void handleTogglePlay();
   };
+  const onScrubberClick = (e: MouseEvent) => {
+    if (
+      !scrubberEl ||
+      !audio ||
+      audioIndex !== currentIndex ||
+      !Number.isFinite(audio.duration) ||
+      audio.duration <= 0
+    ) {
+      return;
+    }
+    const rect = scrubberEl.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    const ratio = Math.max(
+      0,
+      Math.min(1, (e.clientX - rect.left) / rect.width)
+    );
+    const maxCap = Math.min(MAX_PREVIEW_SECONDS, audio.duration);
+    const nextTime = ratio * maxCap;
+    audio.currentTime = nextTime;
+    if (elapsedEl) {
+      elapsedEl.textContent = formatSeconds(nextTime);
+    }
+    setProgress((nextTime / MAX_PREVIEW_SECONDS) * 100);
+  };
   const onExternalStop = (e: Event) => {
     if ((e as CustomEvent).detail?.source !== 'desk-laptop') {
       resetPlaybackState();
@@ -300,6 +345,7 @@ export function initLaptopPlayer(root: HTMLElement): () => void {
   prevBtn?.addEventListener('click', onPrevClick);
   nextBtn?.addEventListener('click', onNextClick);
   toggleBtn?.addEventListener('click', onToggleClick);
+  scrubberEl?.addEventListener('click', onScrubberClick);
   window.addEventListener('music:stop-other-audio', onExternalStop);
 
   return () => {
@@ -308,6 +354,7 @@ export function initLaptopPlayer(root: HTMLElement): () => void {
     prevBtn?.removeEventListener('click', onPrevClick);
     nextBtn?.removeEventListener('click', onNextClick);
     toggleBtn?.removeEventListener('click', onToggleClick);
+    scrubberEl?.removeEventListener('click', onScrubberClick);
     window.removeEventListener('music:stop-other-audio', onExternalStop);
   };
 }
