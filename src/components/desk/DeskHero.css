@@ -170,53 +170,6 @@
   outline-offset: 2px;
 }
 
-.screen-chrome {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  border-bottom: 1px solid var(--desk-screen-border);
-  background-color: rgba(255, 255, 255, 0.02);
-  flex-shrink: 0;
-}
-
-.chrome-left {
-  display: inline-flex;
-  align-items: center;
-  gap: 1.8cqw;
-}
-
-.chrome-dots {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.65cqw;
-}
-
-.chrome-dots .dot {
-  width: clamp(5px, 0.95cqw, 8px);
-  height: clamp(5px, 0.95cqw, 8px);
-  border-radius: 50%;
-  opacity: 0.82;
-}
-
-.dot-red {
-  background-color: #f87171;
-}
-
-.dot-amber {
-  background-color: #fbbf24;
-}
-
-.dot-green {
-  background-color: #34d399;
-}
-
-.chrome-path {
-  font-family: var(--font-mono);
-  font-weight: 500;
-  color: var(--desk-screen-text-muted);
-  letter-spacing: 0.02em;
-}
-
 .widget-header {
   display: flex;
   align-items: center;
@@ -254,31 +207,14 @@
   justify-content: space-between;
 }
 
-.desk-screen-center .screen-chrome {
-  padding: 0.9cqw 2cqw;
-}
-
-.desk-screen-center .chrome-left {
-  gap: 1.05cqw;
-}
-
-.desk-screen-center .chrome-dots .dot {
-  width: clamp(5px, 1cqw, 12px);
-  height: clamp(5px, 1cqw, 12px);
-}
-
-.desk-screen-center .chrome-path {
-  font-size: clamp(9.5px, 1.65cqw, 22px);
-}
-
 .center-body {
   flex: 1;
   min-height: 0;
-  padding: 1.35cqw 2.8cqw 1.05cqw;
+  padding: 2cqw 3cqw 1.4cqw;
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 1.15cqw;
+  gap: 1.4cqw;
   overflow: hidden;
 }
 
@@ -294,8 +230,8 @@
 }
 
 .desk-screen-center .desk-avatar-frame {
-  width: clamp(36px, 7cqw, 90px);
-  height: clamp(36px, 7cqw, 90px);
+  width: clamp(38px, 7.6cqw, 96px);
+  height: clamp(38px, 7.6cqw, 96px);
   border-radius: 50%;
   overflow: hidden;
   border: 1.5px solid var(--desk-screen-border);
@@ -344,8 +280,8 @@
   min-height: 0;
   overflow-y: auto;
   padding-right: 0.2cqw;
-  font-size: clamp(8.6px, 1.76cqw, 28px);
-  line-height: 1.41;
+  font-size: clamp(8.8px, 1.84cqw, 30px);
+  line-height: 1.44;
   font-weight: 400;
   color: var(--desk-screen-text);
   scrollbar-width: thin;
@@ -353,7 +289,7 @@
 }
 
 .center-prose p {
-  margin: 0 0 0.88cqw 0;
+  margin: 0 0 0.95cqw 0;
 }
 
 .center-prose p:last-child {
