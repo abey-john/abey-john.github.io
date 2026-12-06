@@ -31,14 +31,6 @@ const safeAlbumsJson = JSON.stringify(albums).replace(/</g, '\\u003c');
 
   <div class="spotify-stage">
     <header class="spotify-top-bar">
-      <div class="spotify-context">
-        <span class="chrome-badge" data-player-badge>
-          {initialAlbum ? initialAlbum.badge : 'Vinyl Wall'}
-        </span>
-        <span class="chrome-counter" data-player-counter>
-          {albums.length > 0 ? `1 / ${albums.length}` : '0 / 0'}
-        </span>
-      </div>
       <a href="/music/" class="spotify-music-link">
         Music &rarr;
       </a>
@@ -66,23 +58,6 @@ const safeAlbumsJson = JSON.stringify(albums).replace(/</g, '\\u003c');
           <p class="player-album-artist" data-player-artist>
             {initialAlbum.artist}
           </p>
-          <div class="player-submeta">
-            <span
-              class="player-rating-pill"
-              data-player-rating
-              hidden={initialAlbum.rating === undefined}
-            >
-              {initialAlbum.rating !== undefined &&
-              initialAlbum.ratingMax !== undefined
-                ? `${initialAlbum.rating} / ${initialAlbum.ratingMax}`
-                : ''}
-            </span>
-            <span class="player-status-text" data-player-status>
-              {initialAlbum.previewTrack
-                ? `Sample: ${initialAlbum.previewTrack}`
-                : '30s audio preview'}
-            </span>
-          </div>
         </div>
       </div>
     ) : (

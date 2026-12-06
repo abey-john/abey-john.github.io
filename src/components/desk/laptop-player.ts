@@ -21,16 +21,12 @@ export function initLaptopPlayer(root: HTMLElement): () => void {
     return () => {};
   }
 
-  const badgeEl = root.querySelector<HTMLElement>('[data-player-badge]');
-  const counterEl = root.querySelector<HTMLElement>('[data-player-counter]');
   const ambientEl = root.querySelector<HTMLImageElement>(
     '[data-player-ambient]'
   );
   const coverEl = root.querySelector<HTMLImageElement>('[data-player-cover]');
   const titleEl = root.querySelector<HTMLElement>('[data-player-title]');
   const artistEl = root.querySelector<HTMLElement>('[data-player-artist]');
-  const ratingEl = root.querySelector<HTMLElement>('[data-player-rating]');
-  const statusEl = root.querySelector<HTMLElement>('[data-player-status]');
   const elapsedEl = root.querySelector<HTMLElement>('[data-player-elapsed]');
   const scrubberEl = root.querySelector<HTMLElement>('[data-player-scrubber]');
   const progressEl = root.querySelector<HTMLElement>(
@@ -71,12 +67,7 @@ export function initLaptopPlayer(root: HTMLElement): () => void {
       audio = null;
     }
     audioIndex = null;
-    root.classList.remove(
-      'is-playing',
-      'is-loading',
-      'is-paused',
-      'has-status'
-    );
+    root.classList.remove('is-playing', 'is-loading', 'is-paused');
     if (toggleBtn) {
       toggleBtn.setAttribute('aria-pressed', 'false');
     }
@@ -86,21 +77,10 @@ export function initLaptopPlayer(root: HTMLElement): () => void {
     setProgress(0);
   };
 
-  const showUnavailableStatus = () => {
-    resetPlaybackState();
-    root.classList.add('has-status');
-    if (statusEl) statusEl.textContent = 'Preview unavailable';
-  };
-
   const renderCurrentAlbum = () => {
     const item = albums[currentIndex];
     if (!item) return;
 
-    root.classList.remove('has-status');
-
-    if (badgeEl) badgeEl.textContent = item.badge;
-    if (counterEl)
-      counterEl.textContent = `${currentIndex + 1} / ${albums.length}`;
     if (ambientEl) {
       ambientEl.src = item.cover;
     }
@@ -110,22 +90,6 @@ export function initLaptopPlayer(root: HTMLElement): () => void {
     }
     if (titleEl) titleEl.textContent = item.title;
     if (artistEl) artistEl.textContent = item.artist;
-
-    if (ratingEl) {
-      if (item.rating !== undefined) {
-        ratingEl.hidden = false;
-        ratingEl.textContent = `${item.rating} / ${item.ratingMax ?? 10}`;
-      } else {
-        ratingEl.hidden = true;
-        ratingEl.textContent = '';
-      }
-    }
-
-    if (statusEl) {
-      statusEl.textContent = item.previewTrack
-        ? `Sample: ${item.previewTrack}`
-        : '30s audio preview';
-    }
 
     if (toggleBtn) {
       toggleBtn.setAttribute('aria-label', `Play preview of ${item.title}`);
@@ -231,14 +195,14 @@ export function initLaptopPlayer(root: HTMLElement): () => void {
           if (err?.name === 'AbortError') return;
         }
       }
-      showUnavailableStatus();
+      resetPlaybackState();
     });
 
     try {
       await nextAudio.play();
     } catch (err: any) {
       if (err?.name !== 'AbortError') {
-        showUnavailableStatus();
+        resetPlaybackState();
       }
     }
   };
@@ -278,7 +242,6 @@ export function initLaptopPlayer(root: HTMLElement): () => void {
     }
 
     root.classList.add('is-loading');
-    if (statusEl) statusEl.textContent = 'Resolving preview...';
     abortController = new AbortController();
 
     try {
@@ -289,20 +252,15 @@ export function initLaptopPlayer(root: HTMLElement): () => void {
       if (disposed || currentIndex !== activeIdx) return;
 
       if (!url) {
-        showUnavailableStatus();
+        resetPlaybackState();
         return;
       }
 
       item.previewUrl = url;
-      if (statusEl) {
-        statusEl.textContent = item.previewTrack
-          ? `Sample: ${item.previewTrack}`
-          : '30s audio preview';
-      }
       await playUrlForIndex(url, activeIdx, false);
     } catch (err: any) {
       if (err?.name === 'AbortError') return;
-      showUnavailableStatus();
+      resetPlaybackState();
     }
   };
 
