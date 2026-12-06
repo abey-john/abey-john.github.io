@@ -139,6 +139,46 @@ function formatDisplayUrl(url: string) {
         </header>
 
         <ul class="items-list">
+          <li class="item-card item-card-featured item-card-featured-reverse item-card-desk">
+            <div class="featured-content">
+              <div class="item-header">
+                <h3 class="item-title">
+                  <a href="/desk/" class="item-link">
+                    <span>Interactive 3D Desk</span>
+                    <span class="internal-arrow" aria-hidden="true">
+                      &rarr;
+                    </span>
+                  </a>
+                </h3>
+              </div>
+              <p class="item-role">
+                A 2.5D Cycles-rendered recreation of my Seattle workstation with
+                live interactive monitors, music previews, and time-of-day
+                lighting.
+              </p>
+              <div class="item-url-wrapper">
+                <a href="/desk/" class="item-url">
+                  /desk
+                </a>
+              </div>
+            </div>
+            <a
+              href="/desk/"
+              class="featured-media featured-media-desk"
+              tabindex="-1"
+              aria-hidden="true"
+            >
+              <img
+                src="/assets/desk/1920/desk-day.webp"
+                alt="Interactive 3D Desk preview"
+                width="1920"
+                height="1080"
+                loading="lazy"
+                decoding="async"
+                class="featured-image"
+              />
+            </a>
+          </li>
           {personalItems.map((item) =>
             item.data.image ? (
               <li class="item-card item-card-featured item-card-featured-reverse">
@@ -453,6 +493,27 @@ function formatDisplayUrl(url: string) {
     grid-template-columns: 1fr 140px;
   }
 
+  .item-card-desk {
+    grid-template-columns: 1fr 220px;
+  }
+
+  .featured-media-desk {
+    aspect-ratio: 16 / 9;
+  }
+
+  .internal-arrow {
+    font-size: 0.9em;
+    opacity: 0.7;
+    transition:
+      transform 0.15s ease,
+      opacity 0.15s ease;
+  }
+
+  .item-link:hover .internal-arrow {
+    transform: translateX(3px);
+    opacity: 1;
+  }
+
   @media (prefers-color-scheme: dark) {
     :global(html:not([data-theme='light'])) :global(.github-logo) {
       filter: invert(1);
@@ -470,6 +531,14 @@ function formatDisplayUrl(url: string) {
     }
 
     .item-card-featured-reverse .featured-media-icon {
+      order: -1;
+    }
+
+    .item-card-desk {
+      grid-template-columns: 1fr;
+    }
+
+    .item-card-desk .featured-media-desk {
       order: -1;
     }
 

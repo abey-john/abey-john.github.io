@@ -15,7 +15,7 @@ import type {
 type PanZone = 'left' | 'center' | 'right';
 
 const SCREENS_CONFIG = deskScreensData as DeskScreensConfig;
-const HOME_VIEW_STORAGE_KEY = 'eebo:home-view';
+const TOD_STORAGE_KEY = 'eebo:desk-tod';
 
 // Minimum scene scale keeps the center monitor legible on smaller/split viewports.
 const MIN_SCENE_SCALE = 0.66;
@@ -89,55 +89,8 @@ export function cleanupDeskHero(): void {
 export function initDeskHero(): void {
   cleanupDeskHero();
 
-  const homePage = document.querySelector<HTMLElement>('.desk-home-page');
-  const viewButtons = Array.from(
-    document.querySelectorAll<HTMLButtonElement>('[data-home-view-set]')
-  );
   const stage = document.querySelector<HTMLElement>('[data-desk-stage]');
-
-  // Restore saved view preference immediately (handles Astro ClientRouter returns cleanly).
-  if (homePage) {
-    let initialView: 'desk' | 'simple' = 'desk';
-    try {
-      if (sessionStorage.getItem(HOME_VIEW_STORAGE_KEY) === 'simple') {
-        initialView = 'simple';
-      }
-    } catch {}
-    homePage.setAttribute('data-home-view', initialView);
-  }
-
-  let disposed = false;
-  let applyScreenLayoutsRef: (() => void) | null = null;
-  let resetPanToCenterRef: (() => void) | null = null;
-
-  const viewHandlers: Array<() => void> = [];
-  for (const btn of viewButtons) {
-    const handler = () => {
-      const next = btn.dataset.homeViewSet === 'simple' ? 'simple' : 'desk';
-      try {
-        sessionStorage.setItem(HOME_VIEW_STORAGE_KEY, next);
-      } catch {}
-      if (homePage) {
-        homePage.setAttribute('data-home-view', next);
-      }
-      if (next === 'desk') {
-        resetPanToCenterRef?.();
-        window.requestAnimationFrame(() => {
-          if (!disposed) applyScreenLayoutsRef?.();
-        });
-      }
-    };
-    btn.addEventListener('click', handler);
-    viewHandlers.push(() => btn.removeEventListener('click', handler));
-  }
-
-  if (!stage) {
-    activeCleanup = () => {
-      disposed = true;
-      viewHandlers.forEach((fn) => fn());
-    };
-    return;
-  }
+  if (!stage) return;
 
   const canvas = stage.querySelector<HTMLElement>('[data-desk-canvas]');
   const bgPrimary = stage.querySelector<HTMLImageElement>(
@@ -149,6 +102,9 @@ export function initDeskHero(): void {
   const screenSlots = Array.from(
     stage.querySelectorAll<HTMLElement>('.desk-screen-slot')
   );
+  const todBtns = Array.from(
+    stage.querySelectorAll<HTMLButtonElement>('[data-tod-option]')
+  );
   const panBtns = Array.from(
     stage.querySelectorAll<HTMLButtonElement>('[data-pan-target]')
   );
@@ -157,10 +113,6 @@ export function initDeskHero(): void {
   const playerRoot = stage.querySelector<HTMLElement>('[data-desk-player]');
 
   if (!canvas || !bgPrimary || !bgSecondary || screenSlots.length === 0) {
-    activeCleanup = () => {
-      disposed = true;
-      viewHandlers.forEach((fn) => fn());
-    };
     return;
   }
 
@@ -169,10 +121,19 @@ export function initDeskHero(): void {
     '(prefers-reduced-motion: reduce)'
   );
 
+  let disposed = false;
+  let todMode: 'auto' | TimeOfDay = 'auto';
   let currentTod: TimeOfDay = 'day';
   let fadeSeq = 0;
   let fadeTimer: number | null = null;
   let clockTimer: number | null = null;
+
+  try {
+    const saved = sessionStorage.getItem(TOD_STORAGE_KEY);
+    if (saved === 'auto' || isTimeOfDay(saved)) {
+      todMode = saved;
+    }
+  } catch {}
 
   // Camera pan state
   let panZone: PanZone = 'center';
@@ -222,13 +183,6 @@ export function initDeskHero(): void {
     if (!canPan && nextZone !== 'center') return;
     if (panZone === nextZone) return;
     panZone = nextZone;
-    syncPanUI();
-    applyPanTransform();
-  };
-
-  resetPanToCenterRef = () => {
-    clearHoverDwell();
-    panZone = 'center';
     syncPanUI();
     applyPanTransform();
   };
@@ -354,7 +308,13 @@ export function initDeskHero(): void {
     stage.setAttribute('data-screens-ready', 'true');
   };
 
-  applyScreenLayoutsRef = applyScreenLayouts;
+  const syncTodButtons = () => {
+    for (const btn of todBtns) {
+      const isCurrent = btn.dataset.todOption === todMode;
+      btn.classList.toggle('is-active', isCurrent);
+      btn.setAttribute('aria-pressed', isCurrent ? 'true' : 'false');
+    }
+  };
 
   const applyBackgroundForTod = (nextTod: TimeOfDay, immediate = false) => {
     currentTod = nextTod;
@@ -405,6 +365,20 @@ export function initDeskHero(): void {
     } else {
       loader.onload = commitCrossfade;
       loader.onerror = commitCrossfade;
+    }
+  };
+
+  const setTimeOfDayMode = (mode: 'auto' | TimeOfDay, immediate = false) => {
+    todMode = mode;
+    stage.setAttribute('data-tod-mode', mode);
+    try {
+      sessionStorage.setItem(TOD_STORAGE_KEY, mode);
+    } catch {}
+    syncTodButtons();
+
+    const resolved = mode === 'auto' ? resolveAutoTimeOfDay(timezone) : mode;
+    if (resolved !== currentTod || immediate) {
+      applyBackgroundForTod(resolved, immediate);
     }
   };
 
@@ -461,15 +435,30 @@ export function initDeskHero(): void {
         }
       } catch {}
 
-      const autoTod = resolveAutoTimeOfDay(timezone);
-      if (autoTod !== currentTod) {
-        applyBackgroundForTod(autoTod, false);
+      if (todMode === 'auto') {
+        const autoTod = resolveAutoTimeOfDay(timezone);
+        if (autoTod !== currentTod) {
+          applyBackgroundForTod(autoTod, false);
+        }
       }
 
       const ms = new Date().getMilliseconds();
       clockTimer = window.setTimeout(tickClock, Math.max(150, 1000 - ms + 15));
     }
   };
+
+  // Time-of-day pill button handlers
+  const todHandlers: Array<() => void> = [];
+  for (const btn of todBtns) {
+    const handler = () => {
+      const val = btn.dataset.todOption;
+      if (val === 'auto' || isTimeOfDay(val)) {
+        setTimeOfDayMode(val, false);
+      }
+    };
+    btn.addEventListener('click', handler);
+    todHandlers.push(() => btn.removeEventListener('click', handler));
+  }
 
   // Pan pill button handlers
   const panHandlers: Array<() => void> = [];
@@ -594,13 +583,13 @@ export function initDeskHero(): void {
   });
   resizeObserver.observe(stage);
 
-  // Initial layout, automatic Seattle lighting sync, live clock, and MacBook player
+  // Initial layout, lighting sync, live clock, and MacBook player
   applyScreenLayouts();
   const attrTod = stage.dataset.tod;
   if (isTimeOfDay(attrTod)) {
     currentTod = attrTod;
   }
-  applyBackgroundForTod(resolveAutoTimeOfDay(timezone), true);
+  setTimeOfDayMode(todMode, true);
   tickClock();
 
   const cleanupPlayer = playerRoot ? initLaptopPlayer(playerRoot) : () => {};
@@ -622,8 +611,8 @@ export function initDeskHero(): void {
     stage.removeEventListener('touchstart', handleTouchStart);
     stage.removeEventListener('touchend', handleTouchEnd);
     stage.removeEventListener('wheel', handleWheel);
+    todHandlers.forEach((fn) => fn());
     panHandlers.forEach((fn) => fn());
-    viewHandlers.forEach((fn) => fn());
     if (fadeTimer !== null) {
       window.clearTimeout(fadeTimer);
       fadeTimer = null;

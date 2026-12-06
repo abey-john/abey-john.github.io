@@ -1,6 +1,6 @@
 import type { APIRoute } from 'astro';
 
-const routes = ['/', '/development/', '/travel/', '/music/', '/now/'];
+const routes = ['/', '/development/', '/travel/', '/music/', '/now/', '/desk/'];
 
 export const GET: APIRoute = async ({ site }) => {
   const baseUrl = site
