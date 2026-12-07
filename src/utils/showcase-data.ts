@@ -38,6 +38,7 @@ export interface ShowcaseData {
   Content: MarkdownContentComponent | null;
   onwardLinks: OnwardLink[];
   launches: DeskLaunchSummary[];
+  homeLaunches: DeskLaunchSummary[];
   cityCount: number;
   parkCount: number;
   landmarkCount: number;
@@ -67,6 +68,13 @@ export function extractPlainExcerpt(
   const trimmed =
     lastSpace > maxLength * 0.6 ? sliced.slice(0, lastSpace) : sliced;
   return `${trimmed.replace(/[,:;.\-–—\s]+$/, '')}\u2026`;
+}
+
+function normalizeLaunchUrl(url: string): string {
+  if (/^https?:\/\/abey-john\.github\.io\/desk\/?$/i.test(url)) {
+    return '/desk/';
+  }
+  return url;
 }
 
 async function resolveCoverUrl(src: string): Promise<string> {
@@ -118,23 +126,48 @@ export async function getShowcaseData(): Promise<ShowcaseData> {
     }
   ];
 
-  // Top 3 Development launches (professional first, then personal, ordered)
+  // Top 3 Development launches:
+  // - Desk left monitor (`launches`): top 3 professional-first
+  // - Homepage bento (`homeLaunches`): top 2 professional + top 1 personal
   const allLaunches = await getCollection('launches');
-  const launches: DeskLaunchSummary[] = [...allLaunches]
-    .sort((a, b) => {
-      if (a.data.category !== b.data.category) {
-        return a.data.category === 'professional' ? -1 : 1;
-      }
-      return a.data.order - b.data.order;
-    })
+  const professionalLaunches = allLaunches
+    .filter((item) => item.data.category === 'professional')
+    .sort((a, b) => a.data.order - b.data.order);
+  const personalLaunches = allLaunches
+    .filter((item) => item.data.category === 'personal')
+    .sort((a, b) => a.data.order - b.data.order);
+
+  const toLaunchSummary = (
+    item: (typeof allLaunches)[number]
+  ): DeskLaunchSummary => ({
+    id: item.data.id,
+    category: item.data.category,
+    title: item.data.title,
+    role: item.data.role,
+    url: normalizeLaunchUrl(item.data.url)
+  });
+
+  const sortedAllLaunches = [...professionalLaunches, ...personalLaunches];
+  const launches: DeskLaunchSummary[] = sortedAllLaunches
     .slice(0, 3)
-    .map((item) => ({
-      id: item.data.id,
-      category: item.data.category,
-      title: item.data.title,
-      role: item.data.role,
-      url: item.data.url
-    }));
+    .map(toLaunchSummary);
+
+  const selectedHomeLaunches = [
+    ...professionalLaunches.slice(0, 2),
+    ...personalLaunches.slice(0, 1)
+  ];
+  const selectedHomeIds = new Set(
+    selectedHomeLaunches.map((item) => item.data.id)
+  );
+  for (const item of sortedAllLaunches) {
+    if (selectedHomeLaunches.length >= 3) break;
+    if (!selectedHomeIds.has(item.data.id)) {
+      selectedHomeLaunches.push(item);
+      selectedHomeIds.add(item.data.id);
+    }
+  }
+  const homeLaunches: DeskLaunchSummary[] =
+    selectedHomeLaunches.map(toLaunchSummary);
 
   // Travel summary
   const allPlaces = await getCollection('places');
@@ -275,6 +308,7 @@ export async function getShowcaseData(): Promise<ShowcaseData> {
     Content,
     onwardLinks,
     launches,
+    homeLaunches,
     cityCount,
     parkCount,
     landmarkCount,
